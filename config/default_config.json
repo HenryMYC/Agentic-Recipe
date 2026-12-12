@@ -1,0 +1,66 @@
+{
+  "paths": {
+    "dataset_path": "data/recipe_corpus_full.json",
+    "artifacts_dir": "outputs",
+    "rag_index_dir": "outputs/rag_index",
+    "sft_output_dir": "outputs/sft",
+    "grpo_output_dir": "outputs/grpo",
+    "sft_dataset_path": "outputs/sft_dataset.jsonl",
+    "grpo_tasks_path": "outputs/grpo_tasks.jsonl"
+  },
+  "models": {
+    "base_model": "Qwen/Qwen3-0.6B",
+    "bge_embedding": "BAAI/bge-m3",
+    "llm_reranker": "BAAI/bge-reranker-base",
+    "lora_r": 16,
+    "lora_alpha": 32,
+    "lora_dropout": 0.05,
+    "target_modules": [
+      "q_proj",
+      "k_proj",
+      "v_proj",
+      "o_proj",
+      "gate_proj",
+      "up_proj",
+      "down_proj"
+    ],
+    "max_seq_length": 1024
+  },
+  "data": {
+    "sample_rate": 1.0,
+    "max_records": null,
+    "max_ingredients": 20,
+    "max_steps": 20,
+    "persona_templates": [
+      "口味清淡，低盐，低油，无花生过敏",
+      "高蛋白健身餐，控制碳水，拒绝油炸",
+      "儿童友好，少辣，避免海鲜和酒精",
+      "老年人养生，软烂易消化，少糖少油"
+    ]
+  },
+  "training": {
+    "per_device_train_batch_size": 16,
+    "gradient_accumulation_steps": 2,
+    "learning_rate": 2e-4,
+    "num_train_epochs": 3,
+    "max_steps": null,
+    "warmup_ratio": 0.05,
+    "logging_steps": 10,
+    "save_steps": 200,
+    "bf16": true
+  },
+  "grpo": {
+    "num_generations": 4,
+    "reward_weights": {
+      "safety": 0.35,
+      "persona_fit": 0.35,
+      "coherence": 0.2,
+      "diversity": 0.1
+    }
+  },
+  "rag": {
+    "index_batch_size": 128,
+    "query_top_k": 8,
+    "rerank_top_k": 4
+  }
+}

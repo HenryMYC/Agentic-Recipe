@@ -1,0 +1,142 @@
+{
+  "args": {
+    "db_path": "E:\\Agentic recipe\\src\\agentic_recipe\\RAG\\rag_out\\rag_keep.db",
+    "faiss_path": "E:\\Agentic recipe\\src\\agentic_recipe\\RAG\\rag_out\\qv_faiss_keep.index",
+    "meta_path": "E:\\Agentic recipe\\src\\agentic_recipe\\RAG\\rag_out\\qv_index_meta.json",
+    "emb_model": "BAAI/bge-m3",
+    "mode": "template",
+    "method": "all",
+    "k": 10,
+    "sample_per_view": 500,
+    "seed": 7,
+    "out_json": "retrieval_eval_results.json"
+  },
+  "results": [
+    {
+      "method": "hybrid",
+      "scenario": "how_to",
+      "views": [
+        "how_to"
+      ],
+      "n": 500,
+      "hit@1": 0.99,
+      "hit@3": 0.998,
+      "hit@5": 0.998,
+      "hit@10": 0.998,
+      "mrr@10": 0.9933333333333333,
+      "hit@1_strict": 0.258,
+      "hit@3_strict": 0.258,
+      "hit@5_strict": 0.258,
+      "hit@10_strict": 0.258,
+      "mrr@10_strict": 0.258,
+      "lat_ms_avg": 148.78063919302076,
+      "lat_ms_p50": 136.0618001781404,
+      "lat_ms_p95": 164.7493001073599
+    },
+    {
+      "method": "hybrid",
+      "scenario": "menu",
+      "views": [
+        "ingredient"
+      ],
+      "n": 500,
+      "hit@1": 0.652,
+      "hit@3": 0.786,
+      "hit@5": 0.83,
+      "hit@10": 0.888,
+      "mrr@10": 0.7292126984126983,
+      "hit@1_strict": 0.644,
+      "hit@3_strict": 0.766,
+      "hit@5_strict": 0.808,
+      "hit@10_strict": 0.856,
+      "mrr@10_strict": 0.7144476190476189,
+      "lat_ms_avg": 148.2237102035433,
+      "lat_ms_p50": 146.6248002834618,
+      "lat_ms_p95": 174.19160017743707
+    },
+    {
+      "method": "vec",
+      "scenario": "how_to",
+      "views": [
+        "how_to"
+      ],
+      "n": 500,
+      "hit@1": 0.99,
+      "hit@3": 0.998,
+      "hit@5": 0.998,
+      "hit@10": 0.998,
+      "mrr@10": 0.9933333333333333,
+      "hit@1_strict": 0.258,
+      "hit@3_strict": 0.258,
+      "hit@5_strict": 0.258,
+      "hit@10_strict": 0.258,
+      "mrr@10_strict": 0.258,
+      "lat_ms_avg": 132.33278720919043,
+      "lat_ms_p50": 129.31530037894845,
+      "lat_ms_p95": 155.2087999880314
+    },
+    {
+      "method": "vec",
+      "scenario": "menu",
+      "views": [
+        "ingredient"
+      ],
+      "n": 500,
+      "hit@1": 0.652,
+      "hit@3": 0.786,
+      "hit@5": 0.83,
+      "hit@10": 0.888,
+      "mrr@10": 0.7292126984126983,
+      "hit@1_strict": 0.644,
+      "hit@3_strict": 0.766,
+      "hit@5_strict": 0.808,
+      "hit@10_strict": 0.856,
+      "mrr@10_strict": 0.7144476190476189,
+      "lat_ms_avg": 150.81937119644135,
+      "lat_ms_p50": 145.9111999720335,
+      "lat_ms_p95": 191.89849961549044
+    },
+    {
+      "method": "fts",
+      "scenario": "how_to",
+      "views": [
+        "how_to"
+      ],
+      "n": 500,
+      "hit@1": 0.0,
+      "hit@3": 0.0,
+      "hit@5": 0.0,
+      "hit@10": 0.0,
+      "mrr@10": 0.0,
+      "hit@1_strict": 0.0,
+      "hit@3_strict": 0.0,
+      "hit@5_strict": 0.0,
+      "hit@10_strict": 0.0,
+      "mrr@10_strict": 0.0,
+      "lat_ms_avg": 0.1039667809382081,
+      "lat_ms_p50": 0.0863000750541687,
+      "lat_ms_p95": 0.20999973639845848
+    },
+    {
+      "method": "fts",
+      "scenario": "menu",
+      "views": [
+        "ingredient"
+      ],
+      "n": 500,
+      "hit@1": 0.0,
+      "hit@3": 0.0,
+      "hit@5": 0.0,
+      "hit@10": 0.0,
+      "mrr@10": 0.0,
+      "hit@1_strict": 0.0,
+      "hit@3_strict": 0.0,
+      "hit@5_strict": 0.0,
+      "hit@10_strict": 0.0,
+      "mrr@10_strict": 0.0,
+      "lat_ms_avg": 0.16530539747327566,
+      "lat_ms_p50": 0.15459954738616943,
+      "lat_ms_p95": 0.28669973835349083
+    }
+  ]
+}

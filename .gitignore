@@ -1,0 +1,67 @@
+# IDE and Python environments
+.idea/
+.vscode/
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Raw/processed datasets and generated evaluation data
+data/
+*.jsonl
+clean_recipes.jsonl
+raw_ingredient_candidates.txt
+fridge_ingredient_vocab*.txt
+ingredient_vocab*.txt
+ingredient_vocab_labeled.json
+recipes_data.json
+src/agentic_recipe/eval_results*.json
+src/agentic_recipe/Agent/session_state.json
+
+# Model files, adapters, checkpoints, and training outputs
+Qwen3-0.6B/
+Qwen3-0.6B.*
+outputs/
+**/outputs/
+**/checkpoint-*/
+*.safetensors
+*.bin
+*.pt
+*.pth
+*.ckpt
+*.onnx
+
+# RAG indexes and downloaded embedding/reranker models
+src/agentic_recipe/RAG/bge-m3/
+src/agentic_recipe/RAG/rag_out/
+src/agentic_recipe/RAG/*.npy
+src/agentic_recipe/RAG/*.npz
+src/agentic_recipe/RAG/*.faiss
+src/agentic_recipe/RAG/*.index
+src/agentic_recipe/RAG/*.db
+src/agentic_recipe/RAG/*.sqlite
+src/agentic_recipe/RAG/*.sqlite3
+
+# Archives and OS files
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+*.7z
+.DS_Store
+Thumbs.db
+
+# Logs and temporary files
+*.log
+*.tmp
+*.bak

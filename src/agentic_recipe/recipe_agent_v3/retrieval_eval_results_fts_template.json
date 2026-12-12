@@ -1,0 +1,58 @@
+{
+  "args": {
+    "db_path": "E:\\Agentic recipe\\src\\agentic_recipe\\RAG\\rag_out\\rag_keep.db",
+    "faiss_path": "E:\\Agentic recipe\\src\\agentic_recipe\\RAG\\rag_out\\qv_faiss_keep.index",
+    "meta_path": "E:\\Agentic recipe\\src\\agentic_recipe\\RAG\\rag_out\\qv_index_meta.json",
+    "emb_model": "BAAI/bge-m3",
+    "mode": "template",
+    "method": "fts",
+    "k": 10,
+    "sample_per_view": 500,
+    "seed": 7,
+    "out_json": "retrieval_eval_results_fts_template.json"
+  },
+  "results": [
+    {
+      "method": "fts",
+      "scenario": "how_to",
+      "views": [
+        "how_to"
+      ],
+      "n": 500,
+      "hit@1": 0.0,
+      "hit@3": 0.0,
+      "hit@5": 0.0,
+      "hit@10": 0.0,
+      "mrr@10": 0.0,
+      "hit@1_strict": 0.0,
+      "hit@3_strict": 0.0,
+      "hit@5_strict": 0.0,
+      "hit@10_strict": 0.0,
+      "mrr@10_strict": 0.0,
+      "lat_ms_avg": 0.2256122101098299,
+      "lat_ms_p50": 0.06970018148422241,
+      "lat_ms_p95": 0.780000351369381
+    },
+    {
+      "method": "fts",
+      "scenario": "menu",
+      "views": [
+        "ingredient"
+      ],
+      "n": 500,
+      "hit@1": 0.0,
+      "hit@3": 0.0,
+      "hit@5": 0.0,
+      "hit@10": 0.0,
+      "mrr@10": 0.0,
+      "hit@1_strict": 0.0,
+      "hit@3_strict": 0.0,
+      "hit@5_strict": 0.0,
+      "hit@10_strict": 0.0,
+      "mrr@10_strict": 0.0,
+      "lat_ms_avg": 0.274467202834785,
+      "lat_ms_p50": 0.22789975628256798,
+      "lat_ms_p95": 0.6667999550700188
+    }
+  ]
+}
