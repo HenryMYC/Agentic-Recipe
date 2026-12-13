@@ -32,7 +32,7 @@ from peft import PeftModel
 # 配置
 # ========================
 
-DEFAULT_MODEL_NAME = "E:\Agentic recipe\Qwen3-0.6B"
+DEFAULT_MODEL_NAME = "Qwen3-0.6B"
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 MAX_NEW_TOKENS = 2000
 
@@ -401,7 +401,7 @@ def parse_args():
     parser.add_argument(
         "--peft_lora_path",
         type=str,
-        default=r"E:\Agentic recipe\src\agentic_recipe\training\outputs\qwen3_recipes_grpo_multi_lora",
+        default="src/agentic_recipe/training/outputs/qwen3_recipes_grpo_multi_lora",
         help="可选：LoRA/GRPO adapter 的目录。如果不填，就只评测 base 模型。",
     )
     parser.add_argument(

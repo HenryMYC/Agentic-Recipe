@@ -1,39 +1,14 @@
-# -*- coding: utf-8 -*-
-"""
-RAG Store + retrieval tool.
-SQLite FTS5 + FAISS hybrid retrieval with rank fusion.
-"""
+"""SQLite FTS5 retrieval with optional ID-mapped FAISS vectors."""
 
 from __future__ import annotations
 
 import json
-import logging
 import re
 import sqlite3
-from dataclasses import dataclass, field
+from collections import Counter
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
-
-import numpy as np
-
-try:
-    import faiss  # type: ignore
-except Exception as e:
-    raise RuntimeError("需要先安装 faiss-cpu 或 faiss-gpu") from e
-
-try:
-    from sentence_transformers import SentenceTransformer  # type: ignore
-except Exception as e:
-    raise RuntimeError("需要先安装 sentence-transformers") from e
-
-logger = logging.getLogger(__name__)
-
-
-def _maybe_norm(v: np.ndarray) -> np.ndarray:
-    v = v.astype("float32", copy=False)
-    n = np.linalg.norm(v, axis=1, keepdims=True)
-    n[n == 0] = 1.0
-    return v / n
+from typing import Any, Protocol, Sequence
 
 
 @dataclass
@@ -50,257 +25,204 @@ class RecipeRow:
     recipe_id: int
     name: str
     dish: str
-    ingredients: List[str]
-    steps: List[str]
+    ingredients: list[str]
+    steps: list[str]
 
 
-@dataclass
+class RecipeSource(Protocol):
+    """The dialogue engine consumes ranked candidates, independently of the index."""
+
+    expand_queries: bool
+
+    def search(self, query: str, *, views: set[str], k: int) -> list[dict]: ...
+
+
+def fuse_ranks(
+    vector: list[tuple[int, float]], lexical: list[tuple[int, float]]
+) -> list[tuple[int, float]]:
+    """Weighted reciprocal ranks. Missing items contribute nothing to that channel."""
+    scores: dict[int, float] = {}
+    for hits, weight in ((vector, 0.65), (lexical, 0.35)):
+        seen = set()
+        for qid, _ in hits:
+            if qid not in seen:
+                seen.add(qid)
+                scores[qid] = scores.get(qid, 0.0) + weight / len(seen)
+    return sorted(scores.items(), key=lambda pair: (-pair[1], pair[0]))
+
+
 class RAGStore:
-    db_path: Path
-    faiss_path: Path
-    meta_path: Path
-    emb_model_name: str = "BAAI/bge-m3"
-
-    # runtime
-    conn: sqlite3.Connection = field(init=False)
-    index: Any = field(init=False)
-    meta: List[QueryViewRow] = field(init=False)
-    embedder: Any = field(init=False)
-
-    def __post_init__(self):
-        # Allow access from FastAPI threadpool workers.
-        self.conn = sqlite3.connect(str(self.db_path), check_same_thread=False)
+    def __init__(
+        self,
+        db_path: Path | str,
+        faiss_path: Path | None = None,
+        meta_path: Path | None = None,
+        emb_model_name: str = "BAAI/bge-m3",
+    ):
+        self.calls: Counter[str] = Counter()
+        self.expand_queries = faiss_path is not None
+        self.index = self.embedder = None
+        self._positional_ids: list[int] | None = None
+        if str(db_path) != ":memory:" and not Path(db_path).is_file():
+            raise FileNotFoundError(db_path)
+        self.conn = sqlite3.connect(str(db_path), check_same_thread=False)
         self.conn.row_factory = sqlite3.Row
-        self.index = faiss.read_index(str(self.faiss_path))
-        self.meta = self._load_meta(self.meta_path)
-        self.embedder = SentenceTransformer(self.emb_model_name)
+        if faiss_path is not None:
+            try:
+                self._load_vectors(faiss_path, meta_path, emb_model_name)
+            except Exception:
+                self.close()
+                raise
 
-        metric = getattr(self.index, "metric_type", None)
-        logger.info("FAISS index loaded. metric_type=%s", metric)
+    def _load_vectors(self, path: Path, meta_path: Path | None, model_name: str) -> None:
+        import faiss
+        from sentence_transformers import SentenceTransformer
+
+        self.index = faiss.read_index(str(path))
+        count = self.conn.execute("SELECT count(*) FROM query_views").fetchone()[0]
+        if self.index.ntotal != count:
+            raise ValueError("FAISS 与 query_views 条数不同，请使用同一次构建的索引和数据库。")
+        if meta_path is not None:
+            meta = json.loads(Path(meta_path).read_text(encoding="utf-8"))
+            if meta.get("embed_dim", self.index.d) != self.index.d:
+                raise ValueError("元数据与 FAISS 的向量维度不符。")
+
+        # IDMap/IDMap2 return qv_id directly. Older flat indexes return positions.
+        if not isinstance(self.index, (faiss.IndexIDMap, faiss.IndexIDMap2)):
+            self._positional_ids = [
+                row[0] for row in self.conn.execute("SELECT qv_id FROM query_views ORDER BY qv_id")
+            ]
+        self.embedder = SentenceTransformer(model_name)
 
     def close(self) -> None:
-        try:
-            self.conn.close()
-        except Exception:
-            pass
+        self.conn.close()
 
-    def _load_meta(self, path: Path) -> List[QueryViewRow]:
-        """
-        meta json is metadata; actual rows are stored in SQLite query_views table.
-        """
-        if path.exists():
-            try:
-                json.load(path.open("r", encoding="utf-8"))
-            except Exception:
-                pass
-
-        rows: List[QueryViewRow] = []
-        cur = self.conn.cursor()
-        for r in cur.execute("SELECT qv_id, view, dish, query, recipe_id FROM query_views ORDER BY qv_id").fetchall():
-            rows.append(
-                QueryViewRow(
-                    qv_id=int(r["qv_id"]),
-                    view=str(r["view"]),
-                    dish=str(r["dish"]),
-                    query=str(r["query"]),
-                    recipe_id=int(r["recipe_id"]),
-                )
-            )
-        return rows
-
-    def fts_search(self, query: str, *, views: Set[str], k: int = 30) -> List[Tuple[int, float]]:
-        """
-        Return list of (qv_id, score) where higher is better.
-        """
-        q = re.sub(r"[^\w\u4e00-\u9fff\s]+", " ", query or "").strip()
-        if not q:
+    def fts_search(self, query: str, *, views: set[str], k: int = 30) -> list[tuple[int, float]]:
+        # Quote tokens as literals, including words like OR and NOT. Don't pass FTS syntax through.
+        if views == {"ingredient"}:
+            query = re.sub(r"(?:^只有|做什么菜$|能做什么$)", " ", query)
+        terms = list(dict.fromkeys(re.findall(r"\w+", query)))[:32]
+        if not terms or not views or k <= 0:
             return []
-        cur = self.conn.cursor()
-        sql = """
-        SELECT rowid AS qv_id, view, -bm25(query_views_fts) AS score
-        FROM query_views_fts
-        WHERE query_views_fts MATCH ?
-        ORDER BY bm25(query_views_fts) ASC
-        LIMIT ?
-        """
-        out: List[Tuple[int, float]] = []
-        for row in cur.execute(sql, (q, int(k))).fetchall():
-            if row["view"] not in views:
-                continue
-            out.append((int(row["qv_id"]), float(row["score"])))
-        return out
+        op = " OR " if views == {"ingredient"} else " AND "
+        match = op.join(f'"{term}"' for term in terms)
+        placeholders = ",".join("?" for _ in views)
+        self.calls["fts"] += 1
+        rows = self.conn.execute(
+            f"""SELECT rowid, -bm25(query_views_fts) AS score FROM query_views_fts
+                WHERE query_views_fts MATCH ? AND view IN ({placeholders})
+                ORDER BY score DESC, rowid LIMIT ?""",
+            (match, *sorted(views), k),
+        )
+        return [(row[0], row[1]) for row in rows]
 
-    def vector_search(self, query: str, *, views: Set[str], k: int = 60) -> List[Tuple[int, float]]:
-        """
-        Return list of (qv_id, score) where higher is better.
+    def vector_search(self, query: str, *, views: set[str], k: int = 60) -> list[tuple[int, float]]:
+        if self.index is None:
+            raise RuntimeError("此检索库只启用了 SQLite FTS5。")
+        import faiss
+        import numpy as np
 
-        For L2-based FAISS indexes, convert distance to negative score.
-        """
+        self.calls["vector"] += 1
         emb = self.embedder.encode([query], show_progress_bar=False)
-        emb = _maybe_norm(np.asarray(emb))
-        D, I = self.index.search(emb, int(k))  # type: ignore
-
-        metric = getattr(self.index, "metric_type", None)
-        is_l2 = metric == faiss.METRIC_L2
-
-        out: List[Tuple[int, float]] = []
-        for dist_or_sim, idx in zip(D[0].tolist(), I[0].tolist()):
-            if idx < 0 or idx >= len(self.meta):
+        emb = np.asarray(emb, dtype="float32")
+        emb = emb / np.maximum(np.linalg.norm(emb, axis=1, keepdims=True), 1e-12)
+        distances, ids = self.index.search(emb, k)
+        hits = []
+        for score, label in zip(distances[0].tolist(), ids[0].tolist()):
+            if label < 0:
                 continue
-            qv = self.meta[idx]
-            if qv.view not in views:
-                continue
-            score = float(-dist_or_sim if is_l2 else dist_or_sim)
-            out.append((qv.qv_id, score))
-        return out
+            qid = label if self._positional_ids is None else self._positional_ids[label]
+            hits.append((qid, -score if self.index.metric_type == faiss.METRIC_L2 else score))
+        rows = self.fetch_query_views([qid for qid, _ in hits])
+        return [(qid, score) for qid, score in hits if qid in rows and rows[qid].view in views]
 
-    def fetch_recipes(self, recipe_ids: List[int]) -> Dict[int, RecipeRow]:
+    def fetch_recipes(self, recipe_ids: list[int]) -> dict[int, RecipeRow]:
         if not recipe_ids:
             return {}
-        cur = self.conn.cursor()
-        placeholders = ",".join(["?"] * len(recipe_ids))
-        sql = f"SELECT recipe_id, name, dish, ingredients_json, instructions_json FROM recipes WHERE recipe_id IN ({placeholders})"
-        rows = cur.execute(sql, tuple(recipe_ids)).fetchall()
-        out: Dict[int, RecipeRow] = {}
-        for r in rows:
-            out[int(r["recipe_id"])] = RecipeRow(
-                recipe_id=int(r["recipe_id"]),
-                name=str(r["name"]),
-                dish=str(r["dish"]),
-                ingredients=json.loads(r["ingredients_json"] or "[]"),
-                steps=json.loads(r["instructions_json"] or "[]"),
-            )
-        return out
+        placeholders = ",".join("?" for _ in recipe_ids)
+        rows = self.conn.execute(
+            f"""SELECT recipe_id, name, dish, ingredients_json, instructions_json
+                FROM recipes WHERE recipe_id IN ({placeholders})""",
+            recipe_ids,
+        )
+        return {
+            r[0]: RecipeRow(r[0], r[1], r[2], json.loads(r[3] or "[]"), json.loads(r[4] or "[]"))
+            for r in rows
+        }
 
-    def fetch_query_views(self, qv_ids: List[int]) -> Dict[int, QueryViewRow]:
+    def fetch_query_views(self, qv_ids: list[int]) -> dict[int, QueryViewRow]:
         if not qv_ids:
             return {}
-        cur = self.conn.cursor()
-        placeholders = ",".join(["?"] * len(qv_ids))
-        sql = f"SELECT qv_id, view, dish, query, recipe_id FROM query_views WHERE qv_id IN ({placeholders})"
-        rows = cur.execute(sql, tuple(qv_ids)).fetchall()
-        out: Dict[int, QueryViewRow] = {}
-        for r in rows:
-            out[int(r["qv_id"])] = QueryViewRow(
-                qv_id=int(r["qv_id"]),
-                view=str(r["view"]),
-                dish=str(r["dish"]),
-                query=str(r["query"]),
-                recipe_id=int(r["recipe_id"]),
+        placeholders = ",".join("?" for _ in qv_ids)
+        rows = self.conn.execute(
+            f"""SELECT qv_id, view, dish, query, recipe_id
+                FROM query_views WHERE qv_id IN ({placeholders})""",
+            qv_ids,
+        )
+        return {r[0]: QueryViewRow(*r) for r in rows}
+
+    def search(self, query: str, *, views: set[str], k: int) -> list[dict]:
+        self.calls["search"] += 1
+        limit = max(80, k)
+        lexical = self.fts_search(query, views=views, k=limit)
+        if self.index is None:
+            ranked = lexical
+        else:
+            vec = self.vector_search(query, views=views, k=limit)
+            ranked = fuse_ranks(vec, lexical)
+        rows = self.fetch_query_views([qid for qid, _ in ranked])
+        recipes = self.fetch_recipes(list({v.recipe_id for v in rows.values()}))
+        candidates = []
+        for qid, score in ranked:
+            view = rows.get(qid)
+            if not view or view.recipe_id not in recipes:
+                continue
+            rec = recipes[view.recipe_id]
+            candidates.append(
+                {
+                    "qv_id": qid,
+                    "view": view.view,
+                    "dish": view.dish,
+                    "query": view.query,
+                    "recipe_id": rec.recipe_id,
+                    "name": rec.name,
+                    "ingredients": rec.ingredients,
+                    "steps": rec.steps,
+                    "score": score,
+                }
             )
-        return out
+        return candidates
 
 
 def retrieve_recipes(
-    store: RAGStore,
+    store: RecipeSource,
     *,
     query: str,
     views: Sequence[str],
     k: int = 12,
-    exclude_recipe_ids: Optional[Set[int]] = None,
-) -> List[Dict[str, Any]]:
-    """
-    Hybrid retrieval tool: vector + FTS, rank fusion.
-    Returns List[dict] containing recipe_id/dish/view/query/ingredients/steps/score.
-    """
-    exclude_recipe_ids = exclude_recipe_ids or set()
-    view_set = set(views)
-
-    vec = store.vector_search(query, views=view_set, k=80)
-    fts = store.fts_search(query, views=view_set, k=80)
-
-    comb: Dict[int, Dict[str, float]] = {}
-    for qv_id, s in vec:
-        comb.setdefault(qv_id, {})["vec"] = max(comb.get(qv_id, {}).get("vec", -1e9), s)
-    for qv_id, s in fts:
-        comb.setdefault(qv_id, {})["fts"] = max(comb.get(qv_id, {}).get("fts", -1e9), s)
-
-    if not comb:
+    exclude_recipe_ids: set[int] | None = None,
+    dedupe_dish: bool = True,
+) -> list[dict]:
+    """The retrieval benchmark ranks dishes. Dialogue needs variants until after filtering."""
+    if k <= 0:
         return []
-
-    def rank_score(items: List[Tuple[int, float]]) -> Dict[int, float]:
-        items = sorted(items, key=lambda x: x[1], reverse=True)
-        out: Dict[int, float] = {}
-        for rank, (qid, _) in enumerate(items[:200]):
-            out[qid] = 1.0 / (1.0 + rank)
-        return out
-
-    vec_rank = rank_score([(qid, v.get("vec", -1e9)) for qid, v in comb.items()])
-    fts_rank = rank_score([(qid, v.get("fts", -1e9)) for qid, v in comb.items()])
-
-    fused: List[Tuple[int, float]] = []
-    for qv_id in comb.keys():
-        fused.append((qv_id, 0.65 * vec_rank.get(qv_id, 0.0) + 0.35 * fts_rank.get(qv_id, 0.0)))
-    fused.sort(key=lambda x: x[1], reverse=True)
-
-    top_qv_ids = [qid for qid, _ in fused[: max(60, k * 6)]]
-    qv_map = store.fetch_query_views(top_qv_ids)
-
-    recipe_ids: List[int] = []
-    for qid in top_qv_ids:
-        qv = qv_map.get(qid)
-        if not qv:
+    result = []
+    seen = set()
+    for item in store.search(query, views=set(views), k=k):
+        rid = item["recipe_id"]
+        key = item["dish"] if dedupe_dish else rid
+        if (exclude_recipe_ids and rid in exclude_recipe_ids) or key in seen:
             continue
-        recipe_ids.append(int(qv.recipe_id))
-
-    # unique recipe ids (preserve order)
-    recipe_ids_uniq: List[int] = []
-    seen: Set[int] = set()
-    for rid in recipe_ids:
-        if rid in seen:
-            continue
-        seen.add(rid)
-        recipe_ids_uniq.append(rid)
-
-    recipes = store.fetch_recipes(recipe_ids_uniq)
-
-    out: List[Dict[str, Any]] = []
-    seen_dish: Set[str] = set()
-
-    for qv_id, score in fused:
-        qv = qv_map.get(qv_id)
-        if not qv:
-            continue
-        if qv.recipe_id in exclude_recipe_ids:
-            continue
-        rec = recipes.get(qv.recipe_id)
-        if not rec:
-            continue
-        if qv.dish in seen_dish:
-            continue
-        seen_dish.add(qv.dish)
-
-        out.append(
-            {
-                "qv_id": qv.qv_id,
-                "view": qv.view,
-                "dish": qv.dish,
-                "query": qv.query,
-                "recipe_id": rec.recipe_id,
-                "name": rec.name,
-                "ingredients": rec.ingredients,
-                "steps": rec.steps,
-                "score": float(score),
-            }
-        )
-        if len(out) >= int(k):
+        seen.add(key)
+        result.append(item)
+        if len(result) >= k:
             break
+    return result
 
-    return out
 
-
-def compact_candidates_for_selector(cands: List[Dict[str, Any]], max_n: int = 10) -> str:
-    """
-    Compact candidates for LLM selector:
-    only keep fields useful for selection (avoid prompt bloat).
-    """
-    slim = []
-    for c in cands[:max_n]:
-        slim.append(
-            {
-                "recipe_id": int(c["recipe_id"]),
-                "dish": c["dish"],
-                "ingredients": (c.get("ingredients") or [])[:10],
-            }
-        )
+def compact_candidates_for_selector(cands: list[dict[str, Any]], max_n: int = 10) -> str:
+    slim = [
+        {"recipe_id": c["recipe_id"], "dish": c["dish"], "ingredients": c["ingredients"][:10]}
+        for c in cands[:max_n]
+    ]
     return json.dumps(slim, ensure_ascii=False)

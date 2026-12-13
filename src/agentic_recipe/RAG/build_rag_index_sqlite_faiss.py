@@ -31,6 +31,11 @@ from typing import Dict, Iterable, List, Tuple, Optional
 import numpy as np
 from tqdm import tqdm
 
+if __package__:
+    from .sqlite_schema import create_schema
+else:
+    from sqlite_schema import create_schema
+
 
 def iter_jsonl(path: Path) -> Iterable[Dict]:
     with path.open("r", encoding="utf-8") as f:
@@ -54,51 +59,6 @@ def _maybe_norm(v: np.ndarray) -> np.ndarray:
     n = np.linalg.norm(v, axis=1, keepdims=True)
     n[n == 0] = 1.0
     return v / n
-
-
-def create_schema(conn: sqlite3.Connection) -> None:
-    cur = conn.cursor()
-    # 更快的写入
-    cur.execute("PRAGMA journal_mode=WAL;")
-    cur.execute("PRAGMA synchronous=NORMAL;")
-    cur.execute("PRAGMA temp_store=MEMORY;")
-
-    cur.execute("""
-    CREATE TABLE IF NOT EXISTS recipes (
-        recipe_id INTEGER PRIMARY KEY,
-        dish TEXT,
-        name TEXT,
-        author TEXT,
-        keywords_json TEXT,
-        description TEXT,
-        ingredients_json TEXT,
-        instructions_json TEXT,
-        tags_json TEXT,
-        method TEXT,
-        score REAL,
-        rag_text TEXT
-    );
-    """)
-
-    cur.execute("""
-    CREATE TABLE IF NOT EXISTS query_views (
-        qv_id INTEGER PRIMARY KEY,
-        recipe_id INTEGER,
-        dish TEXT,
-        view TEXT,
-        query TEXT
-    );
-    """)
-
-    # 关键词召回：FTS5（SQLite 自带；如果你的 Python/SQLite 没编译 FTS5，会在这里报错）
-    cur.execute("""
-    CREATE VIRTUAL TABLE IF NOT EXISTS query_views_fts
-    USING fts5(query, dish, view, content='query_views', content_rowid='qv_id');
-    """)
-
-    cur.execute("CREATE INDEX IF NOT EXISTS idx_qv_recipe_id ON query_views(recipe_id);")
-    cur.execute("CREATE INDEX IF NOT EXISTS idx_recipe_dish ON recipes(dish);")
-    conn.commit()
 
 
 def rebuild(conn: sqlite3.Connection) -> None:

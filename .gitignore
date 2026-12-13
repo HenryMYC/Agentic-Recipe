@@ -8,6 +8,11 @@ __pycache__/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+*.egg-info/
+build/
+dist/
+session_state.json
+agent_eval_report.json
 
 # Secrets and local configuration
 .env

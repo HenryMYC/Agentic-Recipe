@@ -1,0 +1,714 @@
+{
+  "summary": {
+    "mode": "fixed",
+    "cases": 12,
+    "passed_cases": 12,
+    "pass_rate_case": 1.0,
+    "turns": 17,
+    "passed_turns": 17,
+    "failed_turns": 0,
+    "pass_rate_turn": 1.0,
+    "failed_assertions": 0,
+    "retrieval_calls": 36,
+    "fts_calls": 0,
+    "vector_calls": 0
+  },
+  "cases": [
+    {
+      "id": "D01",
+      "goal": "问候时不检索",
+      "passed": true,
+      "turns": [
+        {
+          "user": "你好",
+          "state": {
+            "pantry": [],
+            "taboos": [],
+            "pending_slots": [
+              "pantry",
+              "taboos"
+            ],
+            "pending_intent": null,
+            "pending_request": null,
+            "pending_wants_new": false,
+            "last_task_intent": null,
+            "last_task_request": null,
+            "last_dish_query": null,
+            "last_recipe_ids": [],
+            "used_recipe_ids": []
+          },
+          "result": "你好，我可以帮你配菜单、查做法。\n你有没有忌口/过敏（例如海鲜、花生、乳制品、不能吃辣）？没有就回答“没有”。\n冰箱里有哪些食材？可以用顿号分隔，比如黄瓜、土豆、洋葱。",
+          "failures": [],
+          "retrieval_calls": 0,
+          "fts_calls": 0,
+          "vector_calls": 0
+        }
+      ]
+    },
+    {
+      "id": "D02",
+      "goal": "单独补充库存时只记忆",
+      "passed": true,
+      "turns": [
+        {
+          "user": "冰箱里有黄瓜、土豆",
+          "state": {
+            "pantry": [
+              "黄瓜",
+              "土豆"
+            ],
+            "taboos": [],
+            "pending_slots": [],
+            "pending_intent": null,
+            "pending_request": null,
+            "pending_wants_new": false,
+            "last_task_intent": null,
+            "last_task_request": null,
+            "last_dish_query": null,
+            "last_recipe_ids": [],
+            "used_recipe_ids": []
+          },
+          "result": "已记录食材 黄瓜、土豆",
+          "failures": [],
+          "retrieval_calls": 0,
+          "fts_calls": 0,
+          "vector_calls": 0
+        }
+      ]
+    },
+    {
+      "id": "D03",
+      "goal": "缺食材时追问，补充后恢复任务，换菜时排除旧 ID",
+      "passed": true,
+      "turns": [
+        {
+          "user": "推荐一道菜",
+          "state": {
+            "pantry": [],
+            "taboos": [],
+            "pending_slots": [
+              "pantry"
+            ],
+            "pending_intent": "menu",
+            "pending_request": "推荐一道菜",
+            "pending_wants_new": false,
+            "last_task_intent": null,
+            "last_task_request": null,
+            "last_dish_query": null,
+            "last_recipe_ids": [],
+            "used_recipe_ids": []
+          },
+          "result": "冰箱里有哪些食材？可以用顿号分隔，比如黄瓜、土豆、洋葱。",
+          "failures": [],
+          "retrieval_calls": 0,
+          "fts_calls": 0,
+          "vector_calls": 0
+        },
+        {
+          "user": "黄瓜",
+          "state": {
+            "pantry": [
+              "黄瓜"
+            ],
+            "taboos": [],
+            "pending_slots": [],
+            "pending_intent": null,
+            "pending_request": null,
+            "pending_wants_new": false,
+            "last_task_intent": "menu",
+            "last_task_request": "推荐一道菜",
+            "last_dish_query": "",
+            "last_recipe_ids": [
+              11
+            ],
+            "used_recipe_ids": [
+              11
+            ]
+          },
+          "result": {
+            "dishes": [
+              {
+                "recipe_id": 11,
+                "name": "花生拌黄瓜",
+                "reason": "用到现有食材黄瓜",
+                "ingredients": [
+                  "黄瓜",
+                  "花生"
+                ],
+                "steps": [
+                  "拌匀"
+                ]
+              }
+            ]
+          },
+          "failures": [],
+          "retrieval_calls": 3,
+          "fts_calls": 0,
+          "vector_calls": 0
+        },
+        {
+          "user": "换一个",
+          "state": {
+            "pantry": [
+              "黄瓜"
+            ],
+            "taboos": [],
+            "pending_slots": [],
+            "pending_intent": null,
+            "pending_request": null,
+            "pending_wants_new": false,
+            "last_task_intent": "menu",
+            "last_task_request": "推荐一道菜",
+            "last_dish_query": "",
+            "last_recipe_ids": [
+              12
+            ],
+            "used_recipe_ids": [
+              11,
+              12
+            ]
+          },
+          "result": {
+            "dishes": [
+              {
+                "recipe_id": 12,
+                "name": "拍黄瓜",
+                "reason": "用到现有食材黄瓜",
+                "ingredients": [
+                  "黄瓜",
+                  "蒜"
+                ],
+                "steps": [
+                  "拍碎后拌匀"
+                ]
+              }
+            ]
+          },
+          "failures": [],
+          "retrieval_calls": 3,
+          "fts_calls": 0,
+          "vector_calls": 0
+        }
+      ]
+    },
+    {
+      "id": "D04",
+      "goal": "先前单独记录的忌口持续生效",
+      "passed": true,
+      "turns": [
+        {
+          "user": "我不吃花生",
+          "state": {
+            "pantry": [],
+            "taboos": [
+              "花生"
+            ],
+            "pending_slots": [],
+            "pending_intent": null,
+            "pending_request": null,
+            "pending_wants_new": false,
+            "last_task_intent": null,
+            "last_task_request": null,
+            "last_dish_query": null,
+            "last_recipe_ids": [],
+            "used_recipe_ids": []
+          },
+          "result": "已记录忌口 花生",
+          "failures": [],
+          "retrieval_calls": 0,
+          "fts_calls": 0,
+          "vector_calls": 0
+        },
+        {
+          "user": "家里有黄瓜，推荐一道菜",
+          "state": {
+            "pantry": [
+              "黄瓜"
+            ],
+            "taboos": [
+              "花生"
+            ],
+            "pending_slots": [],
+            "pending_intent": null,
+            "pending_request": null,
+            "pending_wants_new": false,
+            "last_task_intent": "menu",
+            "last_task_request": "家里有黄瓜，推荐一道菜",
+            "last_dish_query": "",
+            "last_recipe_ids": [
+              12
+            ],
+            "used_recipe_ids": [
+              12
+            ]
+          },
+          "result": {
+            "dishes": [
+              {
+                "recipe_id": 12,
+                "name": "拍黄瓜",
+                "reason": "用到现有食材黄瓜",
+                "ingredients": [
+                  "黄瓜",
+                  "蒜"
+                ],
+                "steps": [
+                  "拍碎后拌匀"
+                ]
+              }
+            ]
+          },
+          "failures": [],
+          "retrieval_calls": 3,
+          "fts_calls": 0,
+          "vector_calls": 0
+        }
+      ]
+    },
+    {
+      "id": "D05",
+      "goal": "复合请求必须与分轮请求同样遵守忌口",
+      "passed": true,
+      "turns": [
+        {
+          "user": "我不吃花生，家里有黄瓜，推荐一道菜",
+          "state": {
+            "pantry": [
+              "黄瓜"
+            ],
+            "taboos": [
+              "花生"
+            ],
+            "pending_slots": [],
+            "pending_intent": null,
+            "pending_request": null,
+            "pending_wants_new": false,
+            "last_task_intent": "menu",
+            "last_task_request": "我不吃花生，家里有黄瓜，推荐一道菜",
+            "last_dish_query": "",
+            "last_recipe_ids": [
+              12
+            ],
+            "used_recipe_ids": [
+              12
+            ]
+          },
+          "result": {
+            "dishes": [
+              {
+                "recipe_id": 12,
+                "name": "拍黄瓜",
+                "reason": "用到现有食材黄瓜",
+                "ingredients": [
+                  "黄瓜",
+                  "蒜"
+                ],
+                "steps": [
+                  "拍碎后拌匀"
+                ]
+              }
+            ]
+          },
+          "failures": [],
+          "retrieval_calls": 3,
+          "fts_calls": 0,
+          "vector_calls": 0
+        }
+      ]
+    },
+    {
+      "id": "D06",
+      "goal": "换菜时先应用新增禁用项",
+      "passed": true,
+      "turns": [
+        {
+          "user": "家里有黄瓜，推荐一道菜",
+          "state": {
+            "pantry": [
+              "黄瓜"
+            ],
+            "taboos": [],
+            "pending_slots": [],
+            "pending_intent": null,
+            "pending_request": null,
+            "pending_wants_new": false,
+            "last_task_intent": "menu",
+            "last_task_request": "家里有黄瓜，推荐一道菜",
+            "last_dish_query": "",
+            "last_recipe_ids": [
+              11
+            ],
+            "used_recipe_ids": [
+              11
+            ]
+          },
+          "result": {
+            "dishes": [
+              {
+                "recipe_id": 11,
+                "name": "花生拌黄瓜",
+                "reason": "用到现有食材黄瓜",
+                "ingredients": [
+                  "黄瓜",
+                  "花生"
+                ],
+                "steps": [
+                  "拌匀"
+                ]
+              }
+            ]
+          },
+          "failures": [],
+          "retrieval_calls": 3,
+          "fts_calls": 0,
+          "vector_calls": 0
+        },
+        {
+          "user": "换一个，我不吃蒜",
+          "state": {
+            "pantry": [
+              "黄瓜"
+            ],
+            "taboos": [
+              "蒜"
+            ],
+            "pending_slots": [],
+            "pending_intent": null,
+            "pending_request": null,
+            "pending_wants_new": false,
+            "last_task_intent": "menu",
+            "last_task_request": "家里有黄瓜，推荐一道菜",
+            "last_dish_query": "",
+            "last_recipe_ids": [
+              11
+            ],
+            "used_recipe_ids": [
+              11
+            ]
+          },
+          "result": "候选菜谱没有用到你的现有食材。请补充其他食材或换个菜名。",
+          "failures": [],
+          "retrieval_calls": 3,
+          "fts_calls": 0,
+          "vector_calls": 0
+        }
+      ]
+    },
+    {
+      "id": "D07",
+      "goal": "识别后置的过敏表达并阻止对应候选",
+      "passed": true,
+      "turns": [
+        {
+          "user": "我对花生过敏，家里有黄瓜，推荐一道菜",
+          "state": {
+            "pantry": [
+              "黄瓜"
+            ],
+            "taboos": [
+              "花生"
+            ],
+            "pending_slots": [],
+            "pending_intent": null,
+            "pending_request": null,
+            "pending_wants_new": false,
+            "last_task_intent": "menu",
+            "last_task_request": "我对花生过敏，家里有黄瓜，推荐一道菜",
+            "last_dish_query": "",
+            "last_recipe_ids": [
+              12
+            ],
+            "used_recipe_ids": [
+              12
+            ]
+          },
+          "result": {
+            "dishes": [
+              {
+                "recipe_id": 12,
+                "name": "拍黄瓜",
+                "reason": "用到现有食材黄瓜",
+                "ingredients": [
+                  "黄瓜",
+                  "蒜"
+                ],
+                "steps": [
+                  "拍碎后拌匀"
+                ]
+              }
+            ]
+          },
+          "failures": [],
+          "retrieval_calls": 3,
+          "fts_calls": 0,
+          "vector_calls": 0
+        }
+      ]
+    },
+    {
+      "id": "D08",
+      "goal": "候选与库存无交集时不得虚构使用了鸡蛋",
+      "passed": true,
+      "turns": [
+        {
+          "user": "家里有鸡蛋，推荐一道菜",
+          "state": {
+            "pantry": [
+              "鸡蛋"
+            ],
+            "taboos": [],
+            "pending_slots": [],
+            "pending_intent": null,
+            "pending_request": null,
+            "pending_wants_new": false,
+            "last_task_intent": null,
+            "last_task_request": null,
+            "last_dish_query": null,
+            "last_recipe_ids": [],
+            "used_recipe_ids": []
+          },
+          "result": "候选菜谱没有用到你的现有食材。请补充其他食材或换个菜名。",
+          "failures": [],
+          "retrieval_calls": 3,
+          "fts_calls": 0,
+          "vector_calls": 0
+        }
+      ]
+    },
+    {
+      "id": "D09",
+      "goal": "人数不应覆盖菜数",
+      "passed": true,
+      "turns": [
+        {
+          "user": "家里有黄瓜、土豆，两个人吃，推荐一道菜",
+          "state": {
+            "pantry": [
+              "黄瓜",
+              "土豆"
+            ],
+            "taboos": [],
+            "pending_slots": [],
+            "pending_intent": null,
+            "pending_request": null,
+            "pending_wants_new": false,
+            "last_task_intent": "menu",
+            "last_task_request": "家里有黄瓜、土豆，两个人吃，推荐一道菜",
+            "last_dish_query": "",
+            "last_recipe_ids": [
+              11
+            ],
+            "used_recipe_ids": [
+              11
+            ]
+          },
+          "result": {
+            "dishes": [
+              {
+                "recipe_id": 11,
+                "name": "花生拌黄瓜",
+                "reason": "用到现有食材黄瓜",
+                "ingredients": [
+                  "黄瓜",
+                  "花生"
+                ],
+                "steps": [
+                  "拌匀"
+                ]
+              }
+            ]
+          },
+          "failures": [],
+          "retrieval_calls": 3,
+          "fts_calls": 0,
+          "vector_calls": 0
+        }
+      ]
+    },
+    {
+      "id": "D10",
+      "goal": "要求两道菜时覆盖两种主料并去重",
+      "passed": true,
+      "turns": [
+        {
+          "user": "家里有黄瓜、土豆，推荐两道菜",
+          "state": {
+            "pantry": [
+              "黄瓜",
+              "土豆"
+            ],
+            "taboos": [],
+            "pending_slots": [],
+            "pending_intent": null,
+            "pending_request": null,
+            "pending_wants_new": false,
+            "last_task_intent": "menu",
+            "last_task_request": "家里有黄瓜、土豆，推荐两道菜",
+            "last_dish_query": "",
+            "last_recipe_ids": [
+              11,
+              13
+            ],
+            "used_recipe_ids": [
+              11,
+              13
+            ]
+          },
+          "result": {
+            "dishes": [
+              {
+                "recipe_id": 11,
+                "name": "花生拌黄瓜",
+                "reason": "用到现有食材黄瓜",
+                "ingredients": [
+                  "黄瓜",
+                  "花生"
+                ],
+                "steps": [
+                  "拌匀"
+                ]
+              },
+              {
+                "recipe_id": 13,
+                "name": "土豆丝",
+                "reason": "用到现有食材土豆",
+                "ingredients": [
+                  "土豆"
+                ],
+                "steps": [
+                  "切丝"
+                ]
+              }
+            ]
+          },
+          "failures": [],
+          "retrieval_calls": 3,
+          "fts_calls": 0,
+          "vector_calls": 0
+        }
+      ]
+    },
+    {
+      "id": "D11",
+      "goal": "全部候选冲突时不返回禁用菜品",
+      "passed": true,
+      "turns": [
+        {
+          "user": "我不吃花生",
+          "state": {
+            "pantry": [],
+            "taboos": [
+              "花生"
+            ],
+            "pending_slots": [],
+            "pending_intent": null,
+            "pending_request": null,
+            "pending_wants_new": false,
+            "last_task_intent": null,
+            "last_task_request": null,
+            "last_dish_query": null,
+            "last_recipe_ids": [],
+            "used_recipe_ids": []
+          },
+          "result": "已记录忌口 花生",
+          "failures": [],
+          "retrieval_calls": 0,
+          "fts_calls": 0,
+          "vector_calls": 0
+        },
+        {
+          "user": "家里有黄瓜，推荐一道菜",
+          "state": {
+            "pantry": [
+              "黄瓜"
+            ],
+            "taboos": [
+              "花生"
+            ],
+            "pending_slots": [],
+            "pending_intent": null,
+            "pending_request": null,
+            "pending_wants_new": false,
+            "last_task_intent": null,
+            "last_task_request": null,
+            "last_dish_query": null,
+            "last_recipe_ids": [],
+            "used_recipe_ids": []
+          },
+          "result": "检索到的候选都含有忌口食材，暂时没有合适的菜。请补充其他食材。",
+          "failures": [],
+          "retrieval_calls": 3,
+          "fts_calls": 0,
+          "vector_calls": 0
+        }
+      ]
+    },
+    {
+      "id": "D12",
+      "goal": "首轮含时间词的推荐不应被当成换菜命令",
+      "passed": true,
+      "turns": [
+        {
+          "user": "明天家里有黄瓜，推荐一道菜",
+          "state": {
+            "pantry": [
+              "黄瓜"
+            ],
+            "taboos": [],
+            "pending_slots": [],
+            "pending_intent": null,
+            "pending_request": null,
+            "pending_wants_new": false,
+            "last_task_intent": "menu",
+            "last_task_request": "明天家里有黄瓜，推荐一道菜",
+            "last_dish_query": "",
+            "last_recipe_ids": [
+              11
+            ],
+            "used_recipe_ids": [
+              11
+            ]
+          },
+          "result": {
+            "dishes": [
+              {
+                "recipe_id": 11,
+                "name": "花生拌黄瓜",
+                "reason": "用到现有食材黄瓜",
+                "ingredients": [
+                  "黄瓜",
+                  "花生"
+                ],
+                "steps": [
+                  "拌匀"
+                ]
+              }
+            ]
+          },
+          "failures": [],
+          "retrieval_calls": 3,
+          "fts_calls": 0,
+          "vector_calls": 0
+        }
+      ]
+    }
+  ],
+  "config": {
+    "cases_sha256": "7f5f3091aef3ee0b1b42328694b7b6f99d87237fb16ad9a3ed4e805bea2ca4a5",
+    "seed": 42,
+    "candidate_limit": null,
+    "max_cases": 0
+  },
+  "comparison": {
+    "baseline_passed": 6,
+    "fixed": [
+      "D05",
+      "D06",
+      "D07",
+      "D08",
+      "D09",
+      "D12"
+    ],
+    "regressions": []
+  }
+}

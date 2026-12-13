@@ -1,21 +1,4 @@
-# -*- coding: utf-8 -*-
-"""
-Recipe RAG Agent (v6)
-
-Goals of this version (engineering hardening):
-1) MENU retrieval query must be derived from pantry (+ minimal intent keywords), NOT raw user_text.
-   - Fix: user instruction sentences (e.g. "根据家里有的食材...") should never pollute retrieval queries.
-2) MENU selection must:
-   - honor requested dish count (e.g. "两道菜")
-   - avoid duplicates / overly-similar dishes (e.g. two chicken-wing recipes)
-   - be deterministic and cheap (no long LLM "think" for taboo checking)
-3) Taboo filtering is done in code (food_filter) BEFORE any LLM selection.
-   - For MENU we do not call LLM selector at all.
-4) Keep previously working behaviors:
-   - how_to hard route ("X 怎么做")
-   - explicit pantry/taboo memory updates without triggering retrieval
-   - "换一个" reruns last task with exclude already-used recipe_ids
-"""
+"""Rule-first dialogue, hybrid retrieval and grounded menu selection."""
 
 from __future__ import annotations
 
@@ -24,10 +7,10 @@ import logging
 import re
 from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
-from .food_filter import filter_candidates_by_taboos
+from .food_filter import canonical_food, filter_candidates_by_taboos
 from .llm import LLMConfig, llm_router, llm_select_recipes
 from .prompts import ROUTER_CONTEXT_TEMPLATE
-from .rag_store import compact_candidates_for_selector, retrieve_recipes, RAGStore
+from .rag_store import compact_candidates_for_selector, retrieve_recipes, RecipeSource
 from .state import DialogueState
 from .utils import (
     join_cn_list,
@@ -48,24 +31,21 @@ _GREET_RE = re.compile(r"^(你好|您好|hi|hello|嗨|在吗|早上好|中午好
 _EXIT_RE = re.compile(r"^(退出|quit|exit|q)$", re.I)
 
 # "换一个" command variants
-_SWAP_RE = re.compile(r"(换一个|换一批|换个|换一下|再来一个|再来一(?:份|个)|不要这个|不喜欢这个|别重复|换菜|重新推荐)", re.I)
+_SWAP_RE = re.compile(
+    r"(换一个|换一批|换个|换一下|再来一个|再来一(?:份|个)|不要这个|不喜欢这个|别重复|换菜|重新推荐)", re.I
+)
 
 # how_to keywords
 _HOWTO_KW_RE = re.compile(r"(怎么做|如何做|做法|步骤|教程)", re.I)
-_DISH_EXTRACT_RE = re.compile(r"^\s*(?P<dish>.+?)\s*(?:怎么做|如何做|做法|步骤|教程)\s*[?？!！。.\s]*$", re.I)
-
-# menu keywords (ingredients -> dishes)
-_MENU_RE = re.compile(r"(推荐|菜单|做什么菜|能做什么|配菜|晚餐|午餐|早餐|一日三餐)", re.I)
-_HEALTH_RE = re.compile(r"(减脂|控糖|低脂|低卡|少油|少盐|高蛋白|健康)", re.I)
-
-# explicit pantry cues
-_PANTRY_CUE_RE = re.compile(r"(家里有|冰箱里有|现有|我有|只有|食材有|食材：|食材:|材料：|材料:)", re.I)
-
-# tokens that should never be treated as "ingredients"
-_PANTRY_STOP_SUBSTR = [
-    "的食材", "食材", "材料", "推荐", "菜单", "晚餐", "午餐", "早餐", "一日三餐", "根据", "给我",
-    "做什么", "能做什么", "怎么做", "做法", "步骤", "作为", "两道", "一道", "几道", "一个", "两个", "三道",
-]
+_MENU_RE = re.compile(r"推荐|菜单|做什么菜|能做什么|可以做什么|配菜|晚餐|午餐|早餐|一日三餐")
+_HEALTH_RE = re.compile(r"减脂|控糖|低脂|低卡|少油|少盐|高蛋白|健康")
+_PANTRY_CUE_RE = re.compile(
+    r"(?:家里|冰箱里?)(?:还|只)?有|现有|我有|只有|食材有|(?:食材|材料)[:：]|(?:^|[，,。；;])\s*(?:今天|明天)?有"
+)
+_NOT_FOOD_RE = re.compile(
+    r"食材|材料|推荐|菜单|今天|明天|晚餐|午餐|早餐|一日三餐|根据|给我|帮我|帮忙|请|"
+    r"做什么|怎么做|做法|步骤|作为|个人|人吃|[一二两三四五六\d]道|换个|忌口|过敏|不吃|不要|没有"
+)
 
 
 def is_greeting(text: str) -> bool:
@@ -85,149 +65,68 @@ def is_howto_query(text: str) -> bool:
 
 
 def extract_dish_query(text: str) -> str:
-    t = (text or "").strip()
-    m = _DISH_EXTRACT_RE.match(t)
-    if not m:
-        return t
-    dish = (m.group("dish") or "").strip()
-    dish = re.sub(r"[，,。.\s]+$", "", dish).strip()
-    return dish or t
+    # A restriction may be in its own clause before or after the dish.
+    clauses = re.split(r"[，,；;。！？?!]", text)
+    part = next((c for c in clauses if is_howto_query(c)), text).strip()
+    part = re.sub(r"^(?:请问|我想学|教我|请教我|想学|帮我查一下|帮我查)", "", part)
+    return (
+        re.sub(r"^(?:怎么做|如何做)|(?:的)?(?:怎么做|如何做|家常做法|做法|步骤|教程)$", "", part).strip()
+        or text
+    )
 
 
 def _clean_items(items: Sequence[str]) -> List[str]:
-    out: List[str] = []
-    for x in items:
-        if not isinstance(x, str):
-            continue
-        s = x.strip()
-        if not s:
-            continue
-        # drop very long phrases (almost certainly not an ingredient)
-        if len(s) >= 18:
-            continue
-        bad = False
-        for sub in _PANTRY_STOP_SUBSTR:
-            if sub in s:
-                bad = True
-                break
-        if bad:
-            continue
-        out.append(s)
-    # dedup keep order
-    seen: Set[str] = set()
-    dedup: List[str] = []
-    for s in out:
-        if s in seen:
-            continue
-        seen.add(s)
-        dedup.append(s)
-    return dedup
+    return list(
+        dict.fromkeys(
+            x.strip()
+            for x in items
+            if isinstance(x, str) and 0 < len(x.strip()) < 18 and not _NOT_FOOD_RE.search(x)
+        )
+    )
 
 
-def _split_ingredient_text(s: str) -> List[str]:
-    """
-    Lightweight ingredient splitter. We intentionally do NOT try to be "smart NER";
-    instead we do safe splitting + stopword filtering.
-    """
-    t = (s or "").strip()
-    if not t:
-        return []
-    # normalize separators
-    t = t.replace("、", ",").replace("，", ",").replace("；", ",").replace(";", ",").replace("/", ",")
-    t = re.sub(r"[。！？!?\n\r]", " ", t)
-    parts = [p.strip() for p in t.split(",") if p.strip()]
-    if len(parts) == 1 and ("和" in parts[0] or "与" in parts[0] or "&" in parts[0] or "+" in parts[0] or "＋" in parts[0]):
-        parts = [p.strip() for p in re.split(r"[和与&\+\＋]", parts[0]) if p.strip()]
+def _split_ingredient_text(text: str) -> List[str]:
+    # Discard restriction clauses *before* splitting ingredient lists ("不吃蒜和花生").
+    parts = []
+    for clause in re.split(r"[，,；;。！？!?\n]", text):
+        if says_no_taboos(clause):
+            continue
+        clause = re.split(
+            r"(?:我也?|也)?(?:不能|不吃|忌口|不要|避免|不放|不加|对.+过敏)|"
+            r"推荐|菜单|晚餐|午餐|早餐|能做什么|可以做什么|做什么|怎么做|做法|步骤",
+            clause,
+            maxsplit=1,
+        )[0]
+        if "过敏" in clause or "个人" in clause:
+            continue
+        clause = re.sub(r"^\s*[:：]?\s*(?:还有|以及)?", "", clause)
+        parts.extend(re.split(r"[、和与&+＋/\s]+", clause))
     return _clean_items(parts)
 
 
 def extract_pantry_from_text(text: str) -> List[str]:
-    """
-    Extract pantry ingredients ONLY when user explicitly lists them.
-
-    Supported patterns:
-    - "家里有鸡翅、牛排"
-    - "冰箱里有 鸡翅, 牛排"
-    - "牛排、鸡翅能做什么菜"  (ingredient-question style: take the prefix before '做什么菜/能做什么/推荐')
-
-    For instruction sentences like "根据家里有的食材，给我推荐两道菜作为晚餐",
-    this function should return [] (no pantry update).
-    """
-    t = (text or "").strip()
-    if not t:
-        return []
-
-    # Pattern A: cue-based "家里有/冰箱里有/..."
-    m = _PANTRY_CUE_RE.search(t)
-    if m:
-        tail = t[m.end():].strip()
-        # Cut tail at the first obvious intent word to avoid polluting pantry
-        tail = re.split(r"(推荐|菜单|晚餐|午餐|早餐|做什么|能做什么|怎么做|做法|步骤)", tail, maxsplit=1)[0]
-        items = _split_ingredient_text(tail)
-        return items
-
-    # Pattern B: ingredient-question style
-    # e.g. "牛排、鸡翅能做什么菜"
-    qkw = re.search(r"(能做什么菜|做什么菜|能做啥|做啥|推荐.*菜|配.*菜)", t)
-    if qkw:
-        prefix = t[: qkw.start()].strip()
-        items = _split_ingredient_text(prefix)
-        return items
-
+    cue = _PANTRY_CUE_RE.search(text)
+    if cue:
+        return _split_ingredient_text(text[cue.end() :])
+    # "鸡蛋、番茄能做什么菜" accepts bare ingredients, without interpreting
+    # the time or the number of people as ingredients.
+    match = re.search(r"能做什么|可以做什么|做什么菜|推荐.*菜|配.*菜", text)
+    if match:
+        return _split_ingredient_text(text[: match.start()])
     return []
 
 
 def is_menu_request(text: str) -> bool:
-    t = (text or "").strip()
-    if not t:
-        return False
-    if is_howto_query(t):
-        return False
-    # ingredient question OR explicit recommend/menu/dinner request
-    if _MENU_RE.search(t):
-        return True
-    return False
+    return not is_howto_query(text) and bool(_MENU_RE.search(text))
 
 
 def extract_requested_dish_count(text: str) -> Optional[int]:
-    """
-    Extract requested number of dishes from user text.
-    Examples:
-      - "推荐两道菜" -> 2
-      - "给我3道菜" -> 3
-      - "推荐几道菜" -> None
-    """
-    t = (text or "").strip()
-    if not t:
+    numerals = {"一": 1, "二": 2, "两": 2, "三": 3, "四": 4, "五": 5, "六": 6}
+    # "两个人吃，推荐一道菜" and "2 个鸡蛋" contain non-dish classifiers.
+    m = re.search(r"(?<!\d)([1-6一二两三四五六])\s*(?:道|个\s*菜|菜)", text)
+    if not m:
         return None
-
-    # Arabic numerals: 2道/2个/2菜
-    m = re.search(r"(\d+)\s*(道|个)\s*(菜)?", t)
-    if m:
-        try:
-            n = int(m.group(1))
-            if 1 <= n <= 6:
-                return n
-        except Exception:
-            pass
-
-    # Chinese numerals
-    cn_map = {"一": 1, "二": 2, "两": 2, "三": 3, "四": 4, "五": 5, "六": 6}
-    m2 = re.search(r"([一二两三四五六])\s*(道|个)\s*(菜)?", t)
-    if m2:
-        n = cn_map.get(m2.group(1))
-        if n:
-            return n
-
-    # "两菜一汤" style -> 2 (we ignore soup here)
-    if "两菜" in t:
-        return 2
-
-    # "几道" / "几个" means unspecified
-    if re.search(r"(几道|几样|几种|来点|一些|随便)", t):
-        return None
-
-    return None
+    return int(m[1]) if m[1].isdigit() else numerals[m[1]]
 
 
 def _auto_menu_count(pantry: Sequence[str]) -> int:
@@ -261,6 +160,7 @@ _ALLOWED_INTENTS = {"menu", "how_to", "health", "rag_qa", "provide_info", "chitc
 # Retrieval helpers
 # =============================================================================
 
+
 def _merge_candidates_by_recipe_id(groups: Sequence[List[Dict[str, Any]]], k: int) -> List[Dict[str, Any]]:
     """
     Merge multiple retrieve_recipes outputs.
@@ -282,7 +182,7 @@ def _merge_candidates_by_recipe_id(groups: Sequence[List[Dict[str, Any]]], k: in
 
 
 def retrieve_multi(
-    store: RAGStore,
+    store: RecipeSource,
     *,
     queries: Sequence[str],
     views: Sequence[str],
@@ -295,7 +195,9 @@ def retrieve_multi(
         if not qq:
             continue
         groups.append(
-            retrieve_recipes(store, query=qq, views=list(views), k=int(k), exclude_recipe_ids=set(exclude_recipe_ids))
+            retrieve_recipes(
+                store, query=qq, views=views, k=k, exclude_recipe_ids=exclude_recipe_ids, dedupe_dish=False
+            )
         )
     if not groups:
         return []
@@ -307,7 +209,7 @@ def retrieve_multi(
 # =============================================================================
 
 _PANTRY_SYNONYMS: Dict[str, List[str]] = {
-    "牛排": ["牛排", "牛小排", "牛肉", "肥牛", "牛里脊"],
+    "牛排": ["牛排", "牛小排"],
     "牛肉": ["牛肉", "肥牛", "牛腩", "牛里脊", "牛筋", "牛腱"],
     "鸡翅": ["鸡翅", "翅中", "翅根", "鸡翼"],
     "鸡腿": ["鸡腿", "鸡腿肉"],
@@ -315,33 +217,15 @@ _PANTRY_SYNONYMS: Dict[str, List[str]] = {
     "土豆": ["土豆", "马铃薯"],
     "番茄": ["番茄", "西红柿"],
     "豆腐": ["豆腐"],
-    "鸡蛋": ["鸡蛋", "蛋"],
+    "鸡蛋": ["鸡蛋", "蛋液"],
 }
 
 
 def _match_score_for_item(dish_text: str, ing_text: str, item: str) -> int:
-    """
-    Heuristic match score for a pantry item.
-
-    We weight title hits higher than ingredient hits so that:
-    - pantry="牛排" prefers dishes whose title contains "牛排"
-      over dishes that only incidentally contain "牛肉".
-    """
-    if not item:
-        return 0
-    dish_text = dish_text or ""
-    ing_text = ing_text or ""
-
+    item = canonical_food(item)
     keys = _PANTRY_SYNONYMS.get(item, [item])
-    score = 0
-    for kw in keys:
-        if not kw:
-            continue
-        if kw in dish_text:
-            score += 3
-        if kw in ing_text:
-            score += 1
-    return score
+    # Titles can boost a match, but are not evidence that the ingredient is used.
+    return max((4 if kw in dish_text else 1 for kw in keys if kw in ing_text), default=0)
 
 
 def _candidate_primary_anchor(c: Dict[str, Any], pantry: Sequence[str]) -> Tuple[Optional[str], int]:
@@ -350,7 +234,6 @@ def _candidate_primary_anchor(c: Dict[str, Any], pantry: Sequence[str]) -> Tuple
     """
     ing_text = " ".join(c.get("ingredients") or [])
     dish = (c.get("dish") or "") + " " + (c.get("name") or "")
-    all_text = dish + " " + ing_text
     best_item = None
     best_score = 0
     for item in pantry:
@@ -377,10 +260,11 @@ def pick_diverse_menu(
         return []
 
     # Precompute anchors
-    scored: List[Tuple[Dict[str, Any], Optional[str], int, float]] = []
+    scored: List[Tuple[Dict[str, Any], str, int, float]] = []
     for c in cands:
         anchor, hit = _candidate_primary_anchor(c, pantry)
-        scored.append((c, anchor, hit, float(c.get("score", 0.0))))
+        if anchor:
+            scored.append((c, anchor, hit, float(c.get("score", 0.0))))
 
     # Step 1: try one dish per pantry item
     selected: List[Tuple[Dict[str, Any], str]] = []
@@ -408,8 +292,7 @@ def pick_diverse_menu(
         rid = int(c.get("recipe_id", -1))
         if rid in used_recipe:
             continue
-        chosen_anchor = anchor or (pantry[0] if pantry else "")
-        selected.append((c, chosen_anchor))
+        selected.append((c, anchor))
         used_recipe.add(rid)
         if len(selected) >= n:
             break
@@ -421,6 +304,7 @@ def pick_diverse_menu(
 # Response builders
 # =============================================================================
 
+
 def _final_dish_obj_from_candidate(
     c: Dict[str, Any],
     *,
@@ -429,6 +313,7 @@ def _final_dish_obj_from_candidate(
     max_steps: int = 8,
 ) -> Dict[str, Any]:
     return {
+        "recipe_id": int(c["recipe_id"]),
         "name": c.get("dish") or c.get("name") or "",
         "reason": reason,
         "ingredients": (c.get("ingredients") or [])[:max_ing],
@@ -445,7 +330,7 @@ def _ask_for_slots(state: DialogueState) -> str:
     if "taboos" in state.pending_slots:
         qs.append("你有没有忌口/过敏（例如海鲜、花生、乳制品、不能吃辣）？没有就回答“没有”。")
     if "pantry" in state.pending_slots:
-        qs.append("冰箱里现在主要有哪些食材？可以用顿号分隔，比如：牛肉、土豆、洋葱。")
+        qs.append("冰箱里有哪些食材？可以用顿号分隔，比如黄瓜、土豆、洋葱。")
     return "\n".join(qs) if qs else "你想做什么？比如：‘牛排、鸡翅能做什么菜’ 或 ‘辣子鸡怎么做’。"
 
 
@@ -453,9 +338,10 @@ def _ask_for_slots(state: DialogueState) -> str:
 # Main step
 # =============================================================================
 
+
 def agent_step(
     state: DialogueState,
-    store: RAGStore,
+    store: RecipeSource,
     tokenizer: Any,
     model: Any,
     *,
@@ -476,9 +362,18 @@ def agent_step(
         state.pending_intent = None
         state.pending_request = None
         state.pending_wants_new = False
-        return "你好～我可以帮你配菜单、做法查询、健康改良或搭配建议。\n" + _ask_for_slots(state)
+        return "你好，我可以帮你配菜单、查做法。\n" + _ask_for_slots(state)
 
-    # 0.5) swap command (must be before router)
+    # Apply new constraints before any branch, including swap, how-to and resume.
+    taboos = parse_taboos(t)
+    pantry_items = extract_pantry_from_text(t)
+    if taboos:
+        state.update_taboos(taboos)
+        state.pending_slots.discard("taboos")
+    if pantry_items:
+        state.update_pantry(pantry_items)
+        state.pending_slots.discard("pantry")
+
     if is_swap(t) or wants_new_from_text(t):
         if state.last_task_intent and state.last_task_request:
             return execute_intent(
@@ -492,71 +387,28 @@ def agent_step(
                 wants_new=True,
                 llm_cfg=llm_cfg,
             )
-        return "你想换哪一类？可以说：‘牛排、鸡翅能做什么菜’ 或 ‘辣子鸡怎么做’。"
+        if not is_menu_request(t) and not is_howto_query(t):
+            return "请先说想做的菜，或告诉我现有食材。"
 
-    # 0.8) explicit taboo-only update
-    if not says_no_taboos(t):
-        taboos = _clean_items(parse_taboos(t))
-        if taboos and not (is_menu_request(t) or is_howto_query(t) or _HEALTH_RE.search(t)):
-            state.update_taboos(taboos)
-            return f"已记录忌口：{join_cn_list(taboos)}"
-
-    # 0.9) explicit pantry-only update
-    pantry_items = extract_pantry_from_text(t)
-    if pantry_items:
-        # If user is answering our pending pantry question, resume later (handled below).
-        # If it's pure pantry update (no new task words), just record and return.
-        has_task_kw = bool(_MENU_RE.search(t) or _HEALTH_RE.search(t) or is_howto_query(t))
-        if not has_task_kw and not state.pending_slots:
-            state.update_pantry(pantry_items)
-            return f"已记录食材：{join_cn_list(pantry_items)}"
-        # else: update pantry and continue (e.g. "家里有鸡翅、牛排，推荐两道菜")
-
-        state.update_pantry(pantry_items)
-
-    # If we were only collecting initial slots (e.g. after greeting) but user directly asks a clear task,
-    # do NOT block on pending_slots.
-    if state.pending_slots and (state.pending_intent is None) and (state.pending_request is None):
-        if is_howto_query(t) or is_menu_request(t) or _HEALTH_RE.search(t):
-            state.pending_slots = set()
-
-    # 1) High-confidence intent: how_to (always override pending slots)
-    if is_howto_query(t):
-        # clear any pending collection/task
-        state.pending_slots = set()
-        state.pending_intent = None
-        state.pending_request = None
-        state.pending_wants_new = False
-
-        dq = extract_dish_query(t)
-        return execute_intent(
-            state,
-            store,
-            tokenizer,
-            model,
-            intent="how_to",
-            user_text=t,
-            dish_query=dq,
-            wants_new=False,
-            llm_cfg=llm_cfg,
-        )
-
-    # 2) High-confidence intent: menu (prefer rule over LLM for stability)
-    if is_menu_request(t):
-        # clear any pending collection/task
-        state.pending_slots = set()
-        state.pending_intent = None
-        state.pending_request = None
-        state.pending_wants_new = False
-
-        # Ensure we have pantry; if not, ask
+    if is_howto_query(t) or is_menu_request(t):
+        state.clear_pending()
+        if is_howto_query(t):
+            return execute_intent(
+                state,
+                store,
+                tokenizer,
+                model,
+                intent="how_to",
+                user_text=t,
+                dish_query=extract_dish_query(t),
+                wants_new=False,
+                llm_cfg=llm_cfg,
+            )
         if not state.pantry:
-            state.pending_slots = {"pantry"}  # ask pantry only; taboos optional
+            state.pending_slots = {"pantry"}
             state.pending_intent = "menu"
             state.pending_request = t
-            state.pending_wants_new = False
             return _ask_for_slots(state)
-
         return execute_intent(
             state,
             store,
@@ -569,52 +421,45 @@ def agent_step(
             llm_cfg=llm_cfg,
         )
 
-    # 3) pending slot filling (deterministic)
+    if "taboos" in state.pending_slots and (says_no_taboos(t) or t == "没有"):
+        state.pending_slots.discard("taboos")
+    if "pantry" in state.pending_slots and not state.pantry:
+        # Users often answer a clarification with just "黄瓜、番茄".
+        if not is_swap(t):
+            pantry_items = _split_ingredient_text(t)
+            state.update_pantry(pantry_items)
+        if state.pantry:
+            state.pending_slots.discard("pantry")
+
     if state.pending_slots:
-        # For pending pantry, treat current message as ingredient list if we still don't have pantry
-        if "pantry" in state.pending_slots:
-            if not state.pantry:
-                # If user didn't use a cue, interpret the whole message as pantry list (safe filter)
-                items = _split_ingredient_text(t)
-                if items:
-                    state.update_pantry(items)
-            if state.pantry:
-                state.pending_slots.discard("pantry")
+        return _ask_for_slots(state)
+    if state.pending_intent and state.pending_request:
+        # The pantry cue may already have satisfied the last pending slot above.
+        intent, request, wants_new = state.pending_intent, state.pending_request, state.pending_wants_new
+        state.clear_pending()
+        return execute_intent(
+            state,
+            store,
+            tokenizer,
+            model,
+            intent=intent,
+            user_text=request,
+            dish_query="",
+            wants_new=wants_new,
+            llm_cfg=llm_cfg,
+        )
 
-        if "taboos" in state.pending_slots:
-            if says_no_taboos(t):
-                state.pending_slots.discard("taboos")
-            else:
-                taboos2 = _clean_items(parse_taboos(t))
-                if taboos2:
-                    state.update_taboos(taboos2)
-                    state.pending_slots.discard("taboos")
+    if (taboos or pantry_items) and not _HEALTH_RE.search(t):
+        summary = []
+        if pantry_items:
+            summary.append(f"已记录食材 {join_cn_list(pantry_items)}")
+        if taboos:
+            summary.append(f"已记录忌口 {join_cn_list(taboos)}")
+        return "。".join(summary)
 
-        if state.pending_slots:
-            return _ask_for_slots(state)
+    if model is None or tokenizer is None:
+        return "可以说“家里有黄瓜，推荐一道菜”，或问“番茄炒蛋怎么做”。"
 
-        # resume
-        if state.pending_intent and state.pending_request:
-            intent = state.pending_intent
-            req = state.pending_request
-            wants_new = bool(state.pending_wants_new)
-            state.pending_intent = None
-            state.pending_request = None
-            state.pending_wants_new = False
-            return execute_intent(
-                state,
-                store,
-                tokenizer,
-                model,
-                intent=intent,
-                user_text=req,
-                dish_query=state.last_dish_query or "",
-                wants_new=wants_new,
-                llm_cfg=llm_cfg,
-            )
-
-        # no pending intent -> continue to intent detection on this message
-# 4) Otherwise, use router
     r = llm_router(
         tokenizer,
         model,
@@ -634,9 +479,6 @@ def agent_step(
         state.update_pantry(rp)
     if rt:
         state.update_taboos(rt)
-    if says_no_taboos(t):
-        # do nothing (taboos empty)
-        pass
 
     wants_new = bool(r.get("wants_new", False))
 
@@ -674,7 +516,19 @@ def agent_step(
 # Intent execution
 # =============================================================================
 
-def _validate_selected_recipe_ids(selected: List[Dict[str, Any]], candidates: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+
+def _eligible_candidates(cands: List[dict], taboos: List[str]):
+    # Two versions of one dish may disagree about an excluded ingredient.
+    kept, removed = filter_candidates_by_taboos(cands, taboos)
+    by_dish = {}
+    for candidate in kept:
+        by_dish.setdefault(candidate["dish"], candidate)
+    return list(by_dish.values()), removed
+
+
+def _validate_selected_recipe_ids(
+    selected: List[Dict[str, Any]], candidates: List[Dict[str, Any]]
+) -> List[Dict[str, Any]]:
     cand_ids = {int(c["recipe_id"]) for c in candidates}
     out: List[Dict[str, Any]] = []
     for it in selected:
@@ -696,7 +550,7 @@ def _validate_selected_recipe_ids(selected: List[Dict[str, Any]], candidates: Li
 
 def execute_intent(
     state: DialogueState,
-    store: RAGStore,
+    store: RecipeSource,
     tokenizer: Any,
     model: Any,
     *,
@@ -710,39 +564,26 @@ def execute_intent(
 
     # clean pantry memory (defensive: removes previous pollution)
     state.pantry = _clean_items(state.pantry)
-    state.taboos = _clean_items(state.taboos)
 
-    logger.info(
-        "[execute] intent=%s user_text=%r dish_query=%r pantry=%s taboos=%s wants_new=%s",
-        intent,
-        user_text,
-        dish_query,
-        state.pantry,
-        state.taboos,
-        wants_new,
-    )
+    logger.info("[execute] intent=%s wants_new=%s", intent, wants_new)
 
     # ---------------- how_to ----------------
     if intent == "how_to":
         base = (dish_query or "").strip() or extract_dish_query(user_text)
-        # Query rewrite: do NOT include unrelated user_text in retrieval queries.
-        queries = [
-            f"{base}怎么做",
-            f"{base} 的做法",
-            f"{base} 家常做法",
-            f"{base} 详细做法",
-            base,
-        ]
+        # The demo index contains literal names. Paraphrases are for vector search.
+        queries = [base]
+        if store.expand_queries:
+            queries = [f"{base}怎么做", f"{base} 的做法", f"{base} 家常做法", f"{base} 详细做法", base]
         views = ["how_to", "keyword"]
         logger.info("[how_to] retrieve queries=%s views=%s k=%s", queries, views, 12)
         cands = retrieve_multi(store, queries=queries, views=views, k=12, exclude_recipe_ids=exclude)
-        cands, removed = filter_candidates_by_taboos(cands, state.taboos)
+        cands, removed = _eligible_candidates(cands, state.taboos)
         logger.info("[how_to] retrieved=%s removed_by_taboos=%s", len(cands), len(removed))
 
         if not cands:
             if removed:
-                return "我检索到的做法大多包含你的忌口食材，暂时不适合。你可以换一道菜名，或告诉我是否可以接受替代食材。"
-            return "我在菜谱库里没检索到很匹配的做法。你能再补充：这道菜的别名/关键食材吗？"
+                return "当前找到的做法都含有忌口食材，请换一道菜。"
+            return "没有找到匹配的做法，请试试其他菜名。"
 
         best = cands[0]
         obj = {"dishes": [_final_dish_obj_from_candidate(best, reason="来自菜谱库检索结果，按原步骤整理")]}
@@ -764,35 +605,33 @@ def execute_intent(
             n = _auto_menu_count(pantry)
         n = max(1, min(int(n), 4))  # cap for demo stability
 
-        pantry_str = " ".join(pantry)
-        queries = [
-            f"{pantry_str} 做什么菜",
-            f"只有{pantry_str}能做什么",
-            pantry_str,
-        ]
+        pantry_str = " ".join(canonical_food(x) for x in pantry)
+        queries = [pantry_str]
+        if store.expand_queries:
+            queries = [f"{pantry_str} 做什么菜", f"只有{pantry_str}能做什么", pantry_str]
         views = ["ingredient"]
         k = max(24, n * 12)
 
         logger.info("[menu] retrieve queries=%s views=%s k=%s", queries, views, k)
         cands = retrieve_multi(store, queries=queries, views=views, k=k, exclude_recipe_ids=exclude)
-        cands, removed = filter_candidates_by_taboos(cands, state.taboos)
+        cands, removed = _eligible_candidates(cands, state.taboos)
         logger.info("[menu] retrieved=%s removed_by_taboos=%s", len(cands), len(removed))
 
         if not cands:
             if removed:
-                return "我检索到的候选大多包含你的忌口食材，暂时不适合。你可以补充更多食材，或放宽忌口范围。"
-            return "我在菜谱库里没检索到合适的候选。你能再补充 1~2 个关键食材吗？"
+                return "检索到的候选都含有忌口食材，暂时没有合适的菜。请补充其他食材。"
+            return "没有找到匹配的菜谱。可以用“家里有黄瓜”这样的说法补充其他食材。"
 
         picked = pick_diverse_menu(cands, pantry, n=n)
         if not picked:
-            picked = [(c, pantry[0]) for c in cands[:n]]
+            return "候选菜谱没有用到你的现有食材。请补充其他食材或换个菜名。"
 
         dishes: List[Dict[str, Any]] = []
         used: List[int] = []
         for c, anchor in picked[:n]:
             rid = int(c["recipe_id"])
             used.append(rid)
-            reason = f"优先使用家里已有的{anchor}，适合作为菜单候选"
+            reason = f"用到现有食材{anchor}"
             dishes.append(_final_dish_obj_from_candidate(c, reason=reason, max_steps=6))
 
         obj = {"dishes": dishes}
@@ -822,12 +661,12 @@ def execute_intent(
         k = 24
         logger.info("[health] retrieve queries=%s views=%s k=%s", queries, views, k)
         cands = retrieve_multi(store, queries=queries, views=views, k=k, exclude_recipe_ids=exclude)
-        cands, removed = filter_candidates_by_taboos(cands, state.taboos)
+        cands, removed = _eligible_candidates(cands, state.taboos)
         logger.info("[health] retrieved=%s removed_by_taboos=%s", len(cands), len(removed))
 
         if not cands:
             if removed:
-                return "我检索到的候选大多包含你的忌口食材，暂时不适合。你可以补充更多食材，或放宽忌口范围。"
+                return "我检索到的候选大多包含你的忌口食材，暂时不适合。请补充其他食材。"
             return "我在菜谱库里没检索到合适的健康做法。你能再补充 1~2 个关键食材吗？"
 
         # user asked count?
@@ -870,7 +709,9 @@ def execute_intent(
             if not c:
                 continue
             used.append(rid)
-            dishes.append(_final_dish_obj_from_candidate(c, reason=it.get("reason") or "符合健康需求", max_steps=6))
+            dishes.append(
+                _final_dish_obj_from_candidate(c, reason=it.get("reason") or "符合健康需求", max_steps=6)
+            )
 
         obj = {"dishes": dishes}
 
@@ -893,7 +734,7 @@ def execute_intent(
             queries = [base, f"{base} 的做法", f"{base} 怎么做"]
             views = ["how_to", "keyword", "ingredient", "health"]
             cands = retrieve_multi(store, queries=queries, views=views, k=12, exclude_recipe_ids=set())
-            cands, _ = filter_candidates_by_taboos(cands, state.taboos)
+            cands, _ = _eligible_candidates(cands, state.taboos)
             pick = None
             for c in cands:
                 if int(c.get("recipe_id", -1)) == int(rid):

@@ -26,7 +26,7 @@ from transformers import AutoTokenizer, AutoModelForCausalLM
 # 模型配置
 # ========================
 
-MODEL_NAME_OR_PATH = "E:\Agentic recipe\Qwen3-0.6B"
+MODEL_NAME_OR_PATH = "Qwen3-0.6B"
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 MAX_NEW_TOKENS = 2048
 

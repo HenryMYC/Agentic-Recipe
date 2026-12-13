@@ -8,14 +8,22 @@ This is NOT a full ontology; it is a practical guardrail.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from typing import Dict, Iterable, List, Sequence, Set, Tuple
+from typing import Dict, List, Sequence, Tuple
 
 from .utils import dedup_keep_order
 
 
+_ALIASES = {"西红柿": "番茄", "马铃薯": "土豆", "鸡胸": "鸡胸肉", "大蒜": "蒜"}
+
+
+def canonical_food(item: str) -> str:
+    return _ALIASES.get(item, item)
+
+
 # A small synonym map. Extend as needed.
 TABOO_SYNONYMS: Dict[str, List[str]] = {
+    "番茄": ["番茄", "西红柿"],
+    "土豆": ["土豆", "马铃薯"],
     "猪肉": [
         "猪肉", "五花肉", "里脊", "梅花肉", "猪排", "猪蹄", "猪肝", "猪腰", "猪肚", "猪血",
         "培根", "火腿", "腊肠", "香肠", "猪肉末", "肉馅", "肉末", "叉烧",
@@ -41,9 +49,10 @@ def expand_taboos(taboos: Sequence[str]) -> List[str]:
     """
     kws: List[str] = []
     for t in taboos:
-        t = (t or "").strip()
+        t = canonical_food((t or "").strip())
         if not t:
             continue
+        kws.append(t)
         if t in TABOO_SYNONYMS:
             kws.extend(TABOO_SYNONYMS[t])
         else:
@@ -54,8 +63,6 @@ def expand_taboos(taboos: Sequence[str]) -> List[str]:
                 kws.extend(TABOO_SYNONYMS["牛肉"])
             elif t in {"羊", "羊肉类"}:
                 kws.extend(TABOO_SYNONYMS["羊肉"])
-            else:
-                kws.append(t)
     return dedup_keep_order(kws)
 
 
@@ -79,7 +86,7 @@ def candidate_violates_taboos(candidate: dict, taboos: Sequence[str]) -> Tuple[b
     keywords = expand_taboos(taboos)
     ing_text = " ".join(candidate.get("ingredients") or [])
     step_text = " ".join(candidate.get("steps") or [])
-    all_text = ing_text + " " + step_text
+    all_text = " ".join([candidate.get("name") or "", candidate.get("dish") or "", ing_text, step_text])
 
     hits = text_hits_keywords(all_text, keywords)
     return (len(hits) > 0, hits)

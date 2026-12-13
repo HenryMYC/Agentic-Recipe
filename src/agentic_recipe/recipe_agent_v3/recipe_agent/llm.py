@@ -7,10 +7,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional
-
-import torch
-from transformers import GenerationConfig
+from typing import Any, Dict, List
 
 from .utils import safe_load_json_obj
 from . import prompts
@@ -46,6 +43,9 @@ def llm_chat(
     top_p: float,
     do_sample: bool,
 ) -> str:
+    import torch
+    from transformers import GenerationConfig
+
     prompt_text = tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
     inputs = tokenizer([prompt_text], return_tensors="pt").to(model.device)
 

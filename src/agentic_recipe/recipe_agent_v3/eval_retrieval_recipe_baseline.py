@@ -343,10 +343,10 @@ def _maybe_load_meta_model(meta_path: Path) -> Optional[str]:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--qv_db_path", default=r"E:\Agentic recipe\src\agentic_recipe\RAG\rag_out\rag.db")
-    ap.add_argument("--recipe_db_path", default=r"E:\Agentic recipe\src\agentic_recipe\RAG\rag_out\recipes.db")
-    ap.add_argument("--faiss_path", default=r"E:\Agentic recipe\src\agentic_recipe\RAG\rag_out\recipes_faiss.index")
-    ap.add_argument("--meta_path", default=r"E:\Agentic recipe\src\agentic_recipe\RAG\rag_out\recipes_index_meta.json")
+    ap.add_argument("--qv_db_path", default="src/agentic_recipe/RAG/rag_out/rag.db")
+    ap.add_argument("--recipe_db_path", default="src/agentic_recipe/RAG/rag_out/recipes.db")
+    ap.add_argument("--faiss_path", default="src/agentic_recipe/RAG/rag_out/recipes_faiss.index")
+    ap.add_argument("--meta_path", default="src/agentic_recipe/RAG/rag_out/recipes_index_meta.json")
     ap.add_argument("--emb_model", default="BAAI/bge-m3")
     ap.add_argument("--device", default=None, help="cuda / cpu / auto(None)")
     ap.add_argument("--mode", choices=["qv", "template"], default="template")

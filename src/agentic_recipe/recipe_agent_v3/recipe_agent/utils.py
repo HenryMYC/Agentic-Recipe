@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import json
 import re
-from typing import Any, Dict, Iterable, List, Optional, Sequence, Set, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Set
 
 
 # -------------------------
@@ -144,30 +144,39 @@ def parse_ingredient_list(text: str) -> List[str]:
     return dedup_keep_order(out)
 
 
+
+# A restriction can precede or follow the object. Never treat "不要这个" as an ingredient.
+_RESTRICT = re.compile(r"不能(?:吃|放|加)|不要(?:吃|放|加)?|不吃|不放|不加|避免|忌口(?:是|有)?|忌(?!口)|禁用")
+_FOOD_LIST = re.compile(rf"[、和及/\s]+|也(?={_RESTRICT.pattern})")
+
+
 def parse_taboos(text: str) -> List[str]:
-    """
-    Extract taboos from patterns: 不吃/不能吃/过敏/忌...
-    """
-    t = (text or "").strip()
-    taboos: List[str] = []
-    for pat in [r"不吃([^，,。;；\n]+)", r"不能吃([^，,。;；\n]+)", r"过敏([^，,。;；\n]+)", r"忌([^，,。;；\n]+)", r"避免([^，,。;；\n]+)"]:
-        for m in re.finditer(pat, t):
-            seg = (m.group(1) or "").strip()
-            parts = re.split(r"[、，,和及/\s]+", seg)
-            for p in parts:
-                p = (p or "").strip()
-                if not p:
-                    continue
-                p = re.sub(r"(相关.*|之类.*|等.*)$", "", p).strip()
-                if not p or len(p) > 12:
-                    continue
-                taboos.append(p)
-    return dedup_keep_order(taboos)
+    items = []
+    for part in re.split(r"[，,。；;！？!?\n]", text or ""):
+        part = part.strip()
+        if says_no_taboos(part):
+            continue
+        # "我对花生过敏" and "花生过敏" have an object before the cue.
+        allergy = re.search(r"对(.+?)过敏", part) or re.match(r"我?(.+?)过敏", part)
+        if allergy and not part.startswith(("过敏", "我过敏")):
+            obj = allergy[1]
+        else:
+            cue = re.search(rf"(?:{_RESTRICT.pattern}|过敏(?:原)?(?:是)?)\s*[:：]?\s*(.+)", part)
+            if not cue:
+                continue
+            obj = cue[1]
+        obj = re.split(r"请|帮我|给我|推荐|换一个|怎么做|能做什么|做什么菜|家里有", obj)[0]
+        for word in _FOOD_LIST.split(obj):
+            word = _RESTRICT.sub("", word).strip(" ：:！!。")
+            word = re.sub(r"(相关.*|之类.*|等.*)$", "", word)
+            if word and word not in {"这个", "这些", "这道", "没有", "无", "重复"} and len(word) <= 16:
+                items.append(word)
+    return dedup_keep_order(items)
 
 
 def says_no_taboos(text: str) -> bool:
-    return bool(re.search(r"(没有忌口|无忌口|都能吃)", text or ""))
+    return bool(re.search(r"(没(?:有)?忌口|无忌口|都能吃|没有过敏|不过敏)", text or ""))
 
 
 def wants_new_from_text(text: str) -> bool:
-    return bool(re.search(r"(换一批|换个|不要这些|明天|下一顿|再来一套|不同的|别重复|再推荐|更多)", text or ""))
+    return bool(re.search(r"(换一批|换个|不要这些|再来一套|不同的|别重复|再推荐|更多)", text or ""))

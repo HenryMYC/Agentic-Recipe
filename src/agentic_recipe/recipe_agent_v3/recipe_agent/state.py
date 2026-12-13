@@ -34,6 +34,12 @@ class DialogueState:
     # avoid duplicates
     used_recipe_ids: Set[int] = field(default_factory=set)
 
+    def clear_pending(self) -> None:
+        self.pending_slots.clear()
+        self.pending_intent = None
+        self.pending_request = None
+        self.pending_wants_new = False
+
     def update_pantry(self, items: List[str]) -> None:
         self.pantry = dedup_keep_order(self.pantry + items)
 

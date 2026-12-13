@@ -1,51 +1,37 @@
-# Agent evaluation (integration)
+# 多轮对话评测
 
-This harness runs **multi-turn** conversations through your `recipe_agent.agent.agent_step` and checks:
-
-- memory updates: `taboos`, `pantry`
-- retrieval behavior: whether RAG search is called when expected
-- output sanity: JSON contains `dishes`, dish count, unique dish names
-- swap behavior: `used_recipe_ids` grows when user says "换一个"
-
-## Run
-
-From repo root:
+在[仓库根目录](../../../README.md)安装 `.[test]` 后执行。每个用例独立创建 `DialogueState`，支持给定 `init_state`。单轮任意断言失败则该轮失败，整段必须每轮都通过。
 
 ```bash
-python eval_agent.py \
-  --cases agent_eval_cases.jsonl \
-  --model_path ./Qwen3-0.6B \
-  --emb_model_name ./src/agentic_recipe/RAG/bge-m3 \
-  --db_path ./src/agentic_recipe/RAG/recipes_fts.sqlite \
-  --faiss_index_path ./src/agentic_recipe/RAG/recipes_faiss.index \
-  --meta_path ./src/agentic_recipe/RAG/recipes_meta.jsonl \
-  --deterministic
+recipe-eval --mode fixed --baseline docs/examples/dialogue-baseline.json --report outputs/fixed.json
+recipe-eval --mode fts --report outputs/fts.json
 ```
 
-It writes a JSON report to `agent_eval_report.json`.
+| 模式 | 题单和运行环境 |
+| --- | --- |
+| `fixed` | 默认读[隔离题单](../../../docs/examples/dialogue-cases.json)。顶层 `candidates` 固定候选，`pool` 指定允许的 ID 子集。保留原查询改写次数，全程不连接检索库 |
+| `fts` | 默认读[端到端题单](../../../docs/examples/fts-cases.json)。查询内置 SQLite FTS5，禁止顶层固定候选 |
+| `full` | 必须提供 `--cases`，配合 [v3 模型和索引参数](README.md)。按自己的库设计预期，示例库的 ID 不适用于外部库 |
 
-## Extending cases
-
-Each line is a JSON object:
+`--cases` 接受带 `cases` 数组的 JSON、JSON 数组或一行一段对话的 JSONL。下例可以单独保存成 JSON，用 `--mode fts --cases 文件路径` 运行。
 
 ```json
-{
-  "case_id": "menu_two_dishes",
-  "init_state": {"taboos":["猪肉"],"pantry":["鸡翅","牛排"]},
-  "turns": [
-    {"user":"...","checks":{"dish_count_equals":2,"dishes_unique_names":true}}
-  ]
-}
+[
+  {
+    "id": "clarify",
+    "goal": "补充食材后继续原任务",
+    "turns": [
+      {"user": "推荐一道菜", "pending": ["pantry"], "retrieve": false},
+      {"user": "黄瓜，我不吃花生", "pending": [], "retrieve": true, "recipe_ids": [102], "forbid": ["花生"]}
+    ]
+  }
+]
 ```
 
-Supported checks (per turn):
-- `no_retrieval: true`
-- `min_retrieval_calls: int`
-- `dish_count_equals: int`
-- `dishes_unique_names: true`
-- `output_contains: "substring"`
-- `state_pantry_contains: ["..."]`
-- `state_taboos_contains: ["..."]`
-- `pending_slots_equals: ["pantry","taboos"]`
-- `last_task_intent_equals: "menu"|"how_to"|...`
-- `used_recipe_ids_min_size: int`
+- `pantry`、`taboos` 检查状态包含指定项，`pending` 检查集合完全相等。`last_task_intent_equals` 和 `used_recipe_ids_min_size` 检查上次意图与已使用 ID 数量。
+- `count`、`names`、`recipe_ids` 检查数量和有序结果，`unique` 检查非空且菜名不重复，`fresh` 检查返回菜谱未在本会话用过。若期望一定有解，应同时检查数量或预期 ID。
+- `forbid` 检查菜名、配料、步骤，`must_use` 要求每个指定食材都在至少一道菜的配料中出现，`no_false_anchor` 检查理由是否有配料依据。`reply_contains` 用于追问和无解说明。
+- `retrieve`、`no_retrieval`、`min_retrieval_calls` 检查检索接口调用。报告中的 `fts_calls` 和 `vector_calls` 分别计数。旧格式的 `case_id`、嵌套 `checks` 和原有断言别名仍可用。
+- `--k` 在排除和过滤前限制每次返回的候选数。`--max-cases` 可做子集调试。`--baseline` 要求用例 ID 和每轮输入全部匹配，比较完整题单时不要截取子集。`--report` 不能覆盖输入或基线。
+
+所有断言通过返回 `0`，断言失败仍写报告并返回 `1`。参数、题单或运行环境有误返回 `2`。自定义题单和报告会包含用户原文及会话状态，请使用脱敏样本。

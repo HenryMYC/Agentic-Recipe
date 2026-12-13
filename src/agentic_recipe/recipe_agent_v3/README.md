@@ -1,71 +1,31 @@
-# Recipe RAG Agent (Refactored v3)
+# v3 运行入口
 
-This is a refactored, engineering-focused version of your original `rag_menu_agent_4layer_v2.py`.
-
-Key improvements:
-- **Deterministic control flow**: `provide_info` will **never drop** the previous task; it resumes the last task automatically.
-- **Hard guardrails**:
-  - taboo filtering happens at the **tool layer** (before LLM selection)
-  - final `ingredients/steps` are taken from retrieved recipes (no LLM hallucinated steps)
-- **Robust JSON LLM calls** with retries (router + selector)
-- **Modular code**: split into `router/llm/rag/state/agent`
-
-## Folder layout
-
-- `main.py` : CLI entrypoint
-- `recipe_agent/`
-  - `agent.py` : core agent pipeline
-  - `llm.py` : LLM wrappers + JSON retry
-  - `prompts.py` : router/selector prompts
-  - `rag_store.py` : SQLite+FAISS hybrid retrieval
-  - `food_filter.py` : taboo keyword guardrails
-  - `state.py` : dialogue state + persistence
-  - `utils.py` : helpers / regex slot fallback
-
-## Install dependencies
-
-> Note: Torch/FAISS wheels depend on your OS/GPU. Install them the way you usually do in your environment.
+从[仓库根目录](../../../README.md)执行以下命令。默认 `fts` 使用内存 SQLite，默认会话互相独立。`main.py` 与 [评测器](README_agent_eval.md) 通过 [runtime.py](recipe_agent/runtime.py) 选择检索和模型依赖，共用 [agent_step](recipe_agent/agent.py)。
 
 ```bash
-pip install -r requirements.txt
+python -m pip install -e '.[test]'
+python -m agentic_recipe --demo
+agentic-recipe --session-file outputs/session.json
+agentic-recipe -q "我不吃葱，番茄炒蛋怎么做？" --json
 ```
 
-## Run
+`--demo` 始终运行独立的五轮内存会话。`-q` 可重复，按顺序在同一会话执行。交互模式可用 `/reset` 和 `exit`。`--log-file` 可选，日志和会话文件可能含用户输入，避免上传。
+
+## 完整模式
+
+适用于已准备好 v3 多视图索引与模型的环境。下方为配置示例，Phase 1 在 CPU 路径验收，未运行完整模型。
 
 ```bash
-python main.py ^
-  --model_path "E:/Agentic recipe/Qwen3-0.6B" ^
-  --db_path "../RAG/rag_out/rag.db" ^
-  --faiss_path "../RAG/rag_out/qv_faiss.index" ^
-  --meta_path "../RAG/rag_out/qv_index_meta.json" ^
-  --emb_model "BAAI/bge-m3" ^
-  --session_file "session_state.json" ^
-  --log_file "agent_trace.log"
+python -m pip install -e '.[full]'
+agentic-recipe --mode full \
+  --model-path Qwen3-0.6B \
+  --emb-model src/agentic_recipe/RAG/bge-m3 \
+  --db-path src/agentic_recipe/RAG/rag_out/rag.db \
+  --faiss-path src/agentic_recipe/RAG/rag_out/qv_faiss.index \
+  --meta-path src/agentic_recipe/RAG/rag_out/qv_index_meta.json
 ```
 
-- `--session_file` optional: saves/restores pantry/taboos/used_recipe_ids/last_task
-- `--log_file` optional: logs router/selector raw outputs for debugging
-
-## Output format
-
-Tasks (menu/how_to/health/rag_qa) output JSON string:
-
-```json
-{
-  "dishes": [
-    {
-      "name": "...",
-      "reason": "...",
-      "ingredients": ["..."],
-      "steps": ["..."]
-    }
-  ]
-}
-```
-
-Non-task replies (clarification, chitchat) are plain text.
-
-## Notes
-
-- Taboo matching uses a small synonym map (see `recipe_agent/food_filter.py`).
-  Extend it for better safety (e.g. vegan, gluten, alcohol, etc.).
+- 模型目录需含可加载的 tokenizer 和因果语言模型。`--emb-model` 应与建库模型一致，省略时默认 `BAAI/bge-m3`，可能触发下载。
+- SQLite、FAISS 和索引元数据由[同一构建器](../RAG/build_rag_index_sqlite_faiss.py)生成。`recipes`、`query_views` 和 `query_views_fts` 必须存在。不要混用整篇菜谱的向量索引。
+- 旧版下划线参数仍可用。仅指定外部路径时自动选择完整模式，缺少资产会报错。未显式指定模型或路径时，CLI 默认使用演示库。
+- [FastAPI 服务](recipe_agent/api.py)沿用模型运行环境。轻量 CLI 的启动命令和测试无需启动 HTTP。

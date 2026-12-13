@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-# -*- coding: ascii -*-
+# -*- coding: utf-8 -*-
 """
 LoRA SFT for Qwen3-0.6B on an H800 (CUDA 12.4, PyTorch 2.6.0, Transformers 4.56.0).
 - Defaults use bf16 and larger batches suited to H800.
@@ -30,8 +30,8 @@ from transformers import AutoModelForCausalLM, AutoTokenizer
 from trl import SFTConfig, SFTTrainer
 
 BASE_MODEL = "Qwen/Qwen3-0.6B-Base"
-DEFAULT_TRAIN_FILE = "E:/Agentic recipe/sft_recipes_25k.jsonl"
-DEFAULT_OUTPUT_DIR = "E:/Agentic recipe/outputs/qwen3_recipes_sft_lora_h800"
+DEFAULT_TRAIN_FILE = "data/sft_recipes_25k.jsonl"
+DEFAULT_OUTPUT_DIR = "outputs/qwen3_recipes_sft_lora_h800"
 
 # H800-friendly defaults
 MAX_SEQ_LEN = 2048
@@ -106,7 +106,6 @@ def main():
         BASE_MODEL,
         torch_dtype=torch_dtype,
         device_map="auto",
-        torch_dtype=torch.bfloat16,
         trust_remote_code=True,
     )
     model.gradient_checkpointing_enable()

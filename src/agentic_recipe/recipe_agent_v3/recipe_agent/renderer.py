@@ -138,7 +138,8 @@ def render_dishes_text(obj: Dict[str, Any]) -> str:
         ing_sections = _normalize_ingredients([str(x) for x in ingredients])
         step_list = _normalize_steps([str(x) for x in steps])
 
-        lines.append(f"【{idx}】{name}")
+        source = f"  ·  来源 #{d['recipe_id']}" if "recipe_id" in d else ""
+        lines.append(f"【{idx}】{name}{source}")
         if reason:
             lines.append(f"推荐理由：{_norm_one_line(reason)}")
 

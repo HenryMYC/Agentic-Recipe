@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-# -*- coding: ascii -*-
+# -*- coding: utf-8 -*-
 """
 LoRA SFT for Qwen3-0.6B, tuned for a 5090-class GPU (more memory than 3070).
 - Uses larger per-device batch, bf16 if available, and optional packing when supported by TRL.
@@ -27,8 +27,8 @@ from trl import SFTConfig, SFTTrainer
 
 # Defaults (override by CLI flags)
 BASE_MODEL = "Qwen/Qwen3-0.6B-Base"
-DEFAULT_TRAIN_FILE = "E:/Agentic recipe/sft_recipes_25k.jsonl"
-DEFAULT_OUTPUT_DIR = "E:/Agentic recipe/outputs/qwen3_recipes_sft_lora_5090"
+DEFAULT_TRAIN_FILE = "data/sft_recipes_25k.jsonl"
+DEFAULT_OUTPUT_DIR = "outputs/qwen3_recipes_sft_lora_5090"
 
 # More aggressive settings for bigger GPU
 MAX_SEQ_LEN = 1024

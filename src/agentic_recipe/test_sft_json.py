@@ -1,23 +1,27 @@
+"""Inspect an SFT dataset explicitly via python -m agentic_recipe.test_sft_json PATH."""
+
+import argparse
 import json
 from collections import Counter
+from pathlib import Path
 
-path = "E:\Agentic recipe\sft_recipes_25k.jsonl"
 
-# 看前几条
-with open(path, "r", encoding="utf-8") as f:
-    for i, line in enumerate(f):
-        if i >= 5:
-            break
-        print(i, json.loads(line))
+def main() -> None:
+    parser = argparse.ArgumentParser(description="预览前五条 SFT 样本并统计菜名")
+    parser.add_argument("path", type=Path, help="SFT JSONL 数据文件")
+    args = parser.parse_args()
+    counts = Counter()
+    with args.path.open(encoding="utf-8") as stream:
+        for index, line in enumerate(stream):
+            record = json.loads(line)
+            if index < 5:
+                print(index, record)
+            metadata = record.get("meta") or {}
+            dish = record.get("dish") or metadata.get("dish_name") or metadata.get("dish")
+            if dish:
+                counts[dish] += 1
+    print(counts.most_common(20))
 
-# 看 dish 分布
-cnt = Counter()
-with open(path, "r", encoding="utf-8") as f:
-    for line in f:
-        rec = json.loads(line)
-        # 按你当时的字段名改，比如 rec["dish"] 或 rec["meta"]["dish_name"]
-        dish = rec.get("dish") or rec.get("meta", {}).get("dish_name")
-        if dish:
-            cnt[dish] += 1
 
-print(cnt.most_common(20))
+if __name__ == "__main__":
+    main()

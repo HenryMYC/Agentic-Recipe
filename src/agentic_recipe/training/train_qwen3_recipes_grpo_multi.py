@@ -307,14 +307,14 @@ def parse_args():
     parser.add_argument(
         "--model_name_or_path",
         type=str,
-        default="E:\Agentic recipe\Qwen3-0.6B",
+        default="Qwen3-0.6B",
         help="GRPO 的 base 模型（例如 Qwen/Qwen3-0.6B-Instruct）",
     )
     # 🆕 新增：LoRA adapter 路径
     parser.add_argument(
         "--lora_adapter_path",
         type=str,
-        default="E:\Agentic recipe\outputs\qwen3_recipes_sft_lora\lora_adapter",
+        default="outputs/qwen3_recipes_sft_lora/lora_adapter",
         help=(
             "SFT 训练好的 LoRA adapter 路径，"
             "例如 user-data/outputs/qwen3_recipes_sft_lora_h800/lora_adapter。"
@@ -325,12 +325,12 @@ def parse_args():
     parser.add_argument(
         "--train_file",
         type=str,
-        default="E:\Agentic recipe\grpo_prompts_multi_2000.jsonl",
+        default="grpo_prompts_multi_2000.jsonl",
     )
     parser.add_argument(
         "--output_dir",
         type=str,
-        default="E:\Agentic recipe\outputs\qwen3_recipes_grpo_multi",
+        default="outputs/qwen3_recipes_grpo_multi",
     )
 
     # 这些可以根据显存再调大一点，先保守一点跑通再说

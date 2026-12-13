@@ -10,8 +10,8 @@ import torch
 from transformers import AutoTokenizer, AutoModelForCausalLM
 from peft import PeftModel
 
-BASE_MODEL = "E:\Agentic recipe\Qwen3-0.6B"   # 或 "Qwen/Qwen3-0.6B-Base"
-LORA_ADAPTER_DIR = "E:\Agentic recipe\outputs\qwen3_recipes_sft_lora\lora_adapter"
+BASE_MODEL = "Qwen3-0.6B"   # 或 "Qwen/Qwen3-0.6B-Base"
+LORA_ADAPTER_DIR = "outputs/qwen3_recipes_sft_lora/lora_adapter"
 
 def load_model_with_lora():
     tokenizer = AutoTokenizer.from_pretrained(

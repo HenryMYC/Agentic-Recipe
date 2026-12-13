@@ -1,132 +1,105 @@
-# -*- coding: utf-8 -*-
-"""
-CLI entrypoint for the refactored Recipe RAG Agent.
-
-Usage (example):
-  python main.py ^
-    --model_path "E:/Agentic recipe/Qwen3-0.6B" ^
-    --db_path "../RAG/rag_out/rag.db" ^
-    --faiss_path "../RAG/rag_out/qv_faiss.index" ^
-    --meta_path "../RAG/rag_out/qv_index_meta.json" ^
-    --emb_model "BAAI/bge-m3" ^
-    --session_file "session_state.json" ^
-    --log_file "agent_trace.log"
-"""
+"""CLI for a lightweight SQLite demo or an existing v3 model and index."""
 
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 from pathlib import Path
+import sqlite3
+import sys
 
-import torch
-from transformers import AutoModelForCausalLM, AutoTokenizer
+if not __package__:  # Preserve python src/agentic_recipe/recipe_agent_v3/main.py
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from recipe_agent.agent import agent_step
-from recipe_agent.llm import LLMConfig
-from recipe_agent.rag_store import RAGStore
-from recipe_agent.state import DialogueState
-# main.py 顶部 import 区域加一行
-from recipe_agent.renderer import render_assistant_output
-
-
-def setup_logging(log_file: Path | None) -> None:
-    root = logging.getLogger()
-    root.setLevel(logging.INFO)
-
-    fmt = logging.Formatter("%(asctime)s %(levelname)s %(name)s %(message)s")
-
-    # console
-    sh = logging.StreamHandler()
-    sh.setLevel(logging.INFO)
-    sh.setFormatter(fmt)
-    root.addHandler(sh)
-
-    # file
-    if log_file is not None:
-        fh = logging.FileHandler(str(log_file), encoding="utf-8")
-        fh.setLevel(logging.INFO)
-        fh.setFormatter(fmt)
-        root.addHandler(fh)
+from agentic_recipe.recipe_agent_v3.recipe_agent.agent import agent_step
+from agentic_recipe.recipe_agent_v3.recipe_agent.renderer import try_parse_agent_json
+from agentic_recipe.recipe_agent_v3.recipe_agent.runtime import add_runtime_args, resolve_mode, runtime
+from agentic_recipe.recipe_agent_v3.recipe_agent.state import DialogueState
 
 
-def parse_args() -> argparse.Namespace:
-    p = argparse.ArgumentParser()
-    p.add_argument("--model_path", type=str, default=r"E:\Agentic recipe\Qwen3-0.6B", help="本地 Qwen 模型目录，如 E:/.../Qwen3-0.6B")
-    p.add_argument("--db_path", type=str, default=r"E:\Agentic recipe\src\agentic_recipe\RAG\rag_out\rag.db", help="SQLite rag.db 路径")
-    p.add_argument("--faiss_path", type=str, default=r"E:\Agentic recipe\src\agentic_recipe\RAG\rag_out\qv_faiss.index", help="FAISS index 文件路径")
-    p.add_argument("--meta_path", type=str, default=r"E:\Agentic recipe\src\agentic_recipe\RAG\rag_out\qv_index_meta.json", help="meta json 路径（用于存在校验）")
-    p.add_argument("--emb_model", type=str, default="BAAI/bge-m3", help="SentenceTransformer embedding model")
-    p.add_argument("--session_file", type=str, default="", help="可选：会话状态文件（保存/恢复）")
-    p.add_argument("--log_file", type=str, default="agent_trace5.log", help="日志文件路径")
-    return p.parse_args()
+DEMO_TURNS = (
+    "推荐一道菜",
+    "家里有黄瓜，我不吃花生",
+    "换一个，也不要蒜",
+    "我不吃葱，番茄炒蛋怎么做？",
+    "我不吃鸡蛋，番茄炒蛋怎么做？",
+)
 
 
-def main() -> None:
-    args = parse_args()
+def render(raw: str) -> str:
+    parsed = try_parse_agent_json(raw)
+    if parsed is None:
+        return raw
+    lines = []
+    for dish in parsed["dishes"]:
+        lines.append(f"{dish['name']}  ·  来源 #{dish['recipe_id']}  ·  {dish['reason']}")
+        lines.append("  食材  " + "、".join(dish["ingredients"]))
+        lines.extend(f"  {i}. {step}" for i, step in enumerate(dish["steps"], 1))
+    return "\n".join(lines)
 
-    log_path = Path(args.log_file).resolve() if args.log_file else None
-    setup_logging(log_path)
 
-    db_path = Path(args.db_path).resolve()
-    faiss_path = Path(args.faiss_path).resolve()
-    meta_path = Path(args.meta_path).resolve()
-
-    if not db_path.exists():
-        raise FileNotFoundError(f"找不到 SQLite DB：{db_path}")
-    if not faiss_path.exists():
-        raise FileNotFoundError(f"找不到 FAISS index：{faiss_path}")
-    if not meta_path.exists():
-        raise FileNotFoundError(f"找不到 meta：{meta_path}")
-
-    print("✅ RAGStore 初始化中 ...")
-    store = RAGStore(db_path=db_path, faiss_path=faiss_path, meta_path=meta_path, emb_model_name=args.emb_model)
-
-    print("✅ 加载 tokenizer/model ...")
-    tokenizer = AutoTokenizer.from_pretrained(args.model_path, trust_remote_code=True)
-    if tokenizer.pad_token is None:
-        tokenizer.pad_token = tokenizer.eos_token
-    tokenizer.padding_side = "left"
-
-    model = AutoModelForCausalLM.from_pretrained(
-        args.model_path,
-        device_map="auto",
-        torch_dtype=torch.bfloat16 if torch.cuda.is_available() else torch.float32,
-        trust_remote_code=True,
-    )
-    model.eval()
-
-    # optional session persistence
-    session_path = Path(args.session_file).resolve() if args.session_file else None
-    state = DialogueState.load(session_path) if session_path else DialogueState()
-
-    llm_cfg = LLMConfig()
-
-    print("\n✅ Recipe RAG Agent 已启动。输入你的问题（输入 exit/quit 退出）。\n")
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="中文菜谱多轮助手，默认使用内置 SQLite FTS5 示例库。")
+    parser.add_argument("--mode", choices=("fts", "full"))
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--demo", action="store_true", help="自动运行五轮示例")
+    group.add_argument("-q", "--query", action="append", help="可重复指定，按顺序在同一会话中执行")
+    parser.add_argument("--json", action="store_true", help="每轮输出一行 JSON")
+    parser.add_argument("--session-file", "--session_file", type=Path)
+    parser.add_argument("--log-file", "--log_file", type=Path)
+    add_runtime_args(parser)
+    args = parser.parse_args(argv)
+    mode = resolve_mode(parser, args, "fts")
+    if args.demo and (mode != "fts" or args.session_file):
+        parser.error("--demo 使用独立的内存会话，不能指定外部模型或会话文件。")
+    if args.log_file:
+        logging.basicConfig(filename=args.log_file, encoding="utf-8", level=logging.INFO)
+    scripted = DEMO_TURNS if args.demo else args.query
+    tty = sys.stdin.isatty() and not args.json
     try:
-        while True:
-            user_text = input("User> ").strip()
-            resp = agent_step(state, store, tokenizer, model, user_text=user_text, llm_cfg=llm_cfg)
+        with runtime(mode, args) as (store, tokenizer, model):
+            state = DialogueState.load(args.session_file) if args.session_file else DialogueState()
+            if not args.json and (args.demo or (not scripted and tty)):
+                title = "SQLite FTS5 · CPU" if mode == "fts" else "FAISS + FTS5 · 模型已加载"
+                count = store.conn.execute("SELECT count(*) FROM recipes").fetchone()[0]
+                print(f"Agentic Recipe   /   {title}   /   {count} 道菜谱")
+                if not scripted:
+                    print("试试「推荐一道菜」或「番茄炒蛋怎么做」   /reset 清空会话   exit 退出")
 
-            if resp == "__EXIT__":
-                print("Bye.")
-                break
-            
-            #渲染器
-            pretty = render_assistant_output(resp)
-            print("\nAssistant>\n" + pretty + "\n")
+            def inputs():
+                if scripted:
+                    yield from scripted
+                else:
+                    while True:
+                        try:
+                            yield input("\n你 › " if tty else "")
+                        except EOFError:
+                            break
 
-            # 输出原始json
-            # print("\nAssistant>\n" + resp + "\n") 
-
-            if session_path:
-                state.save(session_path)
-    finally:
-        try:
-            store.close()
-        except Exception:
-            pass
+            for msg in inputs():
+                if scripted and not args.json:
+                    print(f"\n你 › {msg}")
+                if msg.strip() == "/reset":
+                    state = DialogueState()
+                    raw = "会话已清空。"
+                else:
+                    raw = agent_step(state, store, tokenizer, model, user_text=msg)
+                if raw == "__EXIT__":
+                    break
+                if args.json:
+                    print(json.dumps(try_parse_agent_json(raw) or {"reply": raw}, ensure_ascii=False))
+                else:
+                    print(render(raw))
+                if args.session_file:
+                    args.session_file.parent.mkdir(parents=True, exist_ok=True)
+                    state.save(args.session_file)
+    except (OSError, ImportError, ValueError, RuntimeError, sqlite3.Error) as exc:
+        parser.exit(2, f"无法运行助手：{exc}\n")
+    except KeyboardInterrupt:
+        return 130
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

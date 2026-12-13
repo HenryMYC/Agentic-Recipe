@@ -44,7 +44,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Set
 
-from recipe_agent.rag_store import RAGStore, retrieve_recipes
+if __package__:
+    from .recipe_agent.rag_store import RAGStore, retrieve_recipes
+else:
+    from recipe_agent.rag_store import RAGStore, retrieve_recipes
 
 
 KEEP_VIEWS: Set[str] = {"how_to", "ingredient"}
@@ -361,9 +364,9 @@ def format_table(rows: List[Dict[str, Any]]) -> str:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--db_path", default=r"E:\Agentic recipe\src\agentic_recipe\RAG\rag_out\rag_keep.db")
-    ap.add_argument("--faiss_path", default=r"E:\Agentic recipe\src\agentic_recipe\RAG\rag_out\qv_faiss_keep.index")
-    ap.add_argument("--meta_path", default=r"E:\Agentic recipe\src\agentic_recipe\RAG\rag_out\qv_index_meta.json")
+    ap.add_argument("--db_path", default="src/agentic_recipe/RAG/rag_out/rag_keep.db")
+    ap.add_argument("--faiss_path", default="src/agentic_recipe/RAG/rag_out/qv_faiss_keep.index")
+    ap.add_argument("--meta_path", default="src/agentic_recipe/RAG/rag_out/qv_index_meta.json")
     ap.add_argument("--emb_model", default="BAAI/bge-m3")
     ap.add_argument("--mode", choices=["qv", "template"], default="template")
     ap.add_argument("--method", choices=["hybrid", "vec", "fts", "all"], default="all")
@@ -427,7 +430,8 @@ def main() -> int:
                 break
         eval_sets["ingredient"] = picked2
 
-    store = RAGStore(db_path=db_path, faiss_path=faiss_path, meta_path=meta_path, emb_model_name=args.emb_model)
+    store = RAGStore(db_path=db_path, faiss_path=None if args.method == "fts" else faiss_path,
+                     meta_path=meta_path, emb_model_name=args.emb_model)
 
     scenarios = [
         ("how_to", eval_sets.get("how_to", [])),
@@ -453,6 +457,7 @@ def main() -> int:
                 )
             )
 
+    store.close()
     print("\n=== Retrieval Evaluation (how_to + ingredient only) ===")
     print(f"mode={args.mode}  method={args.method}  k={args.k}  sample_per_view={args.sample_per_view}  seed={args.seed}")
     print(format_table(results))

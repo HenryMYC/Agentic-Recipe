@@ -1,0 +1,71 @@
+"""Runtime initialization shared by the CLI and integration evaluator."""
+
+from __future__ import annotations
+
+import argparse
+from contextlib import contextmanager
+from pathlib import Path
+
+from .demo import build_demo_store
+from .rag_store import RAGStore
+
+
+def add_runtime_args(parser: argparse.ArgumentParser) -> None:
+    paths = parser.add_argument_group("完整模式（需安装 full 并准备 v3 索引）")
+    paths.add_argument("--model-path", "--model_path", type=Path)
+    paths.add_argument("--db-path", "--db_path", type=Path)
+    paths.add_argument("--faiss-path", "--faiss_path", "--faiss_index_path", type=Path)
+    paths.add_argument("--meta-path", "--meta_path", type=Path)
+    paths.add_argument("--emb-model", "--emb_model", "--emb_model_name")
+
+
+def resolve_mode(parser: argparse.ArgumentParser, args: argparse.Namespace, default: str) -> str:
+    # Existing invocations with model/index flags still select the full pipeline.
+    explicit = any([args.model_path, args.db_path, args.faiss_path, args.meta_path, args.emb_model])
+    if explicit and args.mode not in (None, "full"):
+        parser.error("外部模型和索引参数仅适用于 --mode full")
+    return args.mode or ("full" if explicit else default)
+
+
+@contextmanager
+def runtime(mode: str, args: argparse.Namespace):
+    if mode == "fts":
+        store = build_demo_store()
+        try:
+            yield store, None, None
+        finally:
+            store.close()
+        return
+
+    if mode != "full":
+        raise ValueError(f"未知运行模式 {mode}")
+    base = Path("src/agentic_recipe/RAG/rag_out")
+    db = args.db_path or base / "rag.db"
+    index = args.faiss_path or base / "qv_faiss.index"
+    meta = args.meta_path or base / "qv_index_meta.json"
+    model_path = args.model_path or Path("Qwen3-0.6B")
+    for path in (db, index, meta, model_path):
+        if not path.exists():
+            raise FileNotFoundError(f"完整模式缺少 {path}，无外部文件时请使用 --mode fts。")
+
+    import torch
+    from transformers import AutoModelForCausalLM, AutoTokenizer
+
+    if hasattr(args, "seed"):
+        torch.manual_seed(args.seed)
+    store = RAGStore(
+        db_path=db, faiss_path=index, meta_path=meta, emb_model_name=args.emb_model or "BAAI/bge-m3"
+    )
+    try:
+        tokenizer = AutoTokenizer.from_pretrained(str(model_path))
+        tokenizer.pad_token = tokenizer.pad_token or tokenizer.eos_token
+        tokenizer.padding_side = "left"
+        model = AutoModelForCausalLM.from_pretrained(
+            str(model_path),
+            device_map="auto",
+            torch_dtype=torch.bfloat16 if torch.cuda.is_available() else torch.float32,
+        )
+        model.eval()
+        yield store, tokenizer, model
+    finally:
+        store.close()

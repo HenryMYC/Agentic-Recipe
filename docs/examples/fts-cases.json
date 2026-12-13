@@ -1,0 +1,42 @@
+{
+  "scope": "SQLite FTS5 示例库的端到端验收。使用 24 道自写菜谱和明确的预期 ID，逐轮检查工具调用、输出和状态。用于验证工程路径，不估计开放域检索准确率。",
+  "cases": [
+    {"id":"F01","goal":"缺食材时追问，续接推荐，换菜前叠加新忌口","turns":[
+      {"user":"推荐一道菜","pending":["pantry"],"retrieve":false,"count":0,"reply_contains":"食材"},
+      {"user":"家里有黄瓜，我不吃花生","pending":[],"retrieve":true,"recipe_ids":[102],"names":["蒜香拍黄瓜"],"taboos":["花生"],"pantry":["黄瓜"],"forbid":["花生"],"must_use":["黄瓜"]},
+      {"user":"换一个，也不要蒜","retrieve":true,"fresh":true,"recipe_ids":[103],"names":["姜醋黄瓜"],"taboos":["花生","蒜"],"forbid":["花生","蒜"],"must_use":["黄瓜"],"used_recipe_ids_min_size":2}
+    ]},
+    {"id":"F02","goal":"库中没有这种食材时说明未命中","turns":[
+      {"user":"家里有鸭梨，推荐一道菜","retrieve":true,"count":0,"reply_contains":"没有找到匹配"}
+    ]},
+    {"id":"F03","goal":"同名做法可以按 ID 切换，耗尽后不重复","turns":[
+      {"user":"番茄炒蛋怎么做？","retrieve":true,"recipe_ids":[105],"must_use":["葱"]},
+      {"user":"换一个","retrieve":true,"fresh":true,"recipe_ids":[106],"forbid":["葱"]},
+      {"user":"再来一个","retrieve":true,"count":0,"reply_contains":"没有找到"}
+    ]},
+    {"id":"F04","goal":"识别菜名别名，过滤掉有葱的同名版本","turns":[
+      {"user":"我不吃葱，西红柿炒鸡蛋怎么做？","retrieve":true,"recipe_ids":[106],"names":["番茄炒蛋"],"forbid":["葱"],"must_use":["鸡蛋","番茄"]}
+    ]},
+    {"id":"F05","goal":"所有做法都冲突时明确拒绝，不能清除忌口","turns":[
+      {"user":"我不吃鸡蛋，番茄炒蛋怎么做？","retrieve":true,"count":0,"taboos":["鸡蛋"],"reply_contains":"忌口"}
+    ]},
+    {"id":"F06","goal":"库存别名归一后匹配实有配料","turns":[
+      {"user":"冰箱里有马铃薯，推荐一道菜","retrieve":true,"pantry":["马铃薯"],"recipe_ids":[108],"must_use":["土豆"]}
+    ]},
+    {"id":"F07","goal":"先记库存，再按指定道数覆盖两种主料","turns":[
+      {"user":"冰箱里有黄瓜、土豆","retrieve":false,"pantry":["黄瓜","土豆"]},
+      {"user":"两个人吃，推荐两道菜","retrieve":true,"count":2,"unique":true,"recipe_ids":[101,108],"must_use":["黄瓜","土豆"]}
+    ]},
+    {"id":"F08","goal":"限制条件位于菜名之后仍应生效","turns":[
+      {"user":"番茄炒蛋怎么做，不要加葱","retrieve":true,"recipe_ids":[106],"taboos":["葱"],"forbid":["葱"]}
+    ]},
+    {"id":"F09","goal":"多项忌口与逗号后的库存一起生效","turns":[
+      {"user":"我不吃蒜和花生，有黄瓜可以做什么菜？","retrieve":true,"recipe_ids":[103],"taboos":["蒜","花生"],"pantry":["黄瓜"],"forbid":["蒜","花生"]}
+    ]},
+    {"id":"F10","goal":"过敏表达在澄清阶段只更新限制，不触发检索","turns":[
+      {"user":"明天推荐一道菜","retrieve":false,"pending":["pantry"]},
+      {"user":"我对花生过敏","retrieve":false,"pending":["pantry"],"taboos":["花生"]},
+      {"user":"黄瓜","retrieve":true,"recipe_ids":[102],"forbid":["花生"],"pending":[]}
+    ]}
+  ]
+}

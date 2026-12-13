@@ -12,8 +12,8 @@ RAG 约束菜单 Agent（四层设计：Rule Gate -> LLM Router -> Tool Exec -> 
 
 运行示例（Windows PowerShell）：
   python rag_menu_agent_4layer.py ^
-    --model_path "E:\Agentic recipe\Qwen3-0.6B" ^
-    --rag_dir   "E:\Agentic recipe\rag_out" ^
+    --model_path "Qwen3-0.6B" ^
+    --rag_dir   "src/agentic_recipe/RAG/rag_out" ^
     --embed_model "BAAI/bge-m3" ^
     --device cuda
 
@@ -790,8 +790,8 @@ def agent_step(
 
 def parse_args() -> argparse.Namespace:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--model_path", type=str, default=r"E:\Agentic recipe\Qwen3-0.6B", help="Qwen3-0.6B 模型目录（本地）")
-    ap.add_argument("--rag_dir", type=str, default=r"E:\Agentic recipe\src\agentic_recipe\RAG\rag_out", help="RAG 索引输出目录（含 rag.db / qv_faiss.index）")
+    ap.add_argument("--model_path", type=str, default="Qwen3-0.6B", help="Qwen3-0.6B 模型目录（本地）")
+    ap.add_argument("--rag_dir", type=str, default="src/agentic_recipe/RAG/rag_out", help="RAG 索引输出目录（含 rag.db / qv_faiss.index）")
     ap.add_argument("--embed_model", type=str, default="BAAI/bge-m3", help="SentenceTransformer embedding 模型名/路径")
     ap.add_argument("--device", type=str, default="cuda", help="cuda/cpu")
     ap.add_argument("--rerank_model", type=str, default="", help="可选：FlagReranker 模型名（例如 BAAI/bge-reranker-v2-m3）")

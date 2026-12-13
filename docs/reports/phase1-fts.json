@@ -1,0 +1,743 @@
+{
+  "summary": {
+    "mode": "fts",
+    "cases": 10,
+    "passed_cases": 10,
+    "pass_rate_case": 1.0,
+    "turns": 17,
+    "passed_turns": 17,
+    "failed_turns": 0,
+    "pass_rate_turn": 1.0,
+    "failed_assertions": 0,
+    "retrieval_calls": 13,
+    "fts_calls": 13,
+    "vector_calls": 0
+  },
+  "cases": [
+    {
+      "id": "F01",
+      "goal": "缺食材时追问，续接推荐，换菜前叠加新忌口",
+      "passed": true,
+      "turns": [
+        {
+          "user": "推荐一道菜",
+          "state": {
+            "pantry": [],
+            "taboos": [],
+            "pending_slots": [
+              "pantry"
+            ],
+            "pending_intent": "menu",
+            "pending_request": "推荐一道菜",
+            "pending_wants_new": false,
+            "last_task_intent": null,
+            "last_task_request": null,
+            "last_dish_query": null,
+            "last_recipe_ids": [],
+            "used_recipe_ids": []
+          },
+          "result": "冰箱里有哪些食材？可以用顿号分隔，比如黄瓜、土豆、洋葱。",
+          "failures": [],
+          "retrieval_calls": 0,
+          "fts_calls": 0,
+          "vector_calls": 0
+        },
+        {
+          "user": "家里有黄瓜，我不吃花生",
+          "state": {
+            "pantry": [
+              "黄瓜"
+            ],
+            "taboos": [
+              "花生"
+            ],
+            "pending_slots": [],
+            "pending_intent": null,
+            "pending_request": null,
+            "pending_wants_new": false,
+            "last_task_intent": "menu",
+            "last_task_request": "推荐一道菜",
+            "last_dish_query": "",
+            "last_recipe_ids": [
+              102
+            ],
+            "used_recipe_ids": [
+              102
+            ]
+          },
+          "result": {
+            "dishes": [
+              {
+                "recipe_id": 102,
+                "name": "蒜香拍黄瓜",
+                "reason": "用到现有食材黄瓜",
+                "ingredients": [
+                  "黄瓜",
+                  "蒜",
+                  "醋",
+                  "盐"
+                ],
+                "steps": [
+                  "黄瓜拍碎切段，蒜切末。",
+                  "用盐、醋和蒜末拌匀黄瓜。"
+                ]
+              }
+            ]
+          },
+          "failures": [],
+          "retrieval_calls": 1,
+          "fts_calls": 1,
+          "vector_calls": 0
+        },
+        {
+          "user": "换一个，也不要蒜",
+          "state": {
+            "pantry": [
+              "黄瓜"
+            ],
+            "taboos": [
+              "花生",
+              "蒜"
+            ],
+            "pending_slots": [],
+            "pending_intent": null,
+            "pending_request": null,
+            "pending_wants_new": false,
+            "last_task_intent": "menu",
+            "last_task_request": "推荐一道菜",
+            "last_dish_query": "",
+            "last_recipe_ids": [
+              103
+            ],
+            "used_recipe_ids": [
+              102,
+              103
+            ]
+          },
+          "result": {
+            "dishes": [
+              {
+                "recipe_id": 103,
+                "name": "姜醋黄瓜",
+                "reason": "用到现有食材黄瓜",
+                "ingredients": [
+                  "黄瓜",
+                  "姜",
+                  "醋",
+                  "糖"
+                ],
+                "steps": [
+                  "黄瓜切薄片，姜切细丝。",
+                  "用醋和少许糖调汁，加入黄瓜与姜丝拌匀。"
+                ]
+              }
+            ]
+          },
+          "failures": [],
+          "retrieval_calls": 1,
+          "fts_calls": 1,
+          "vector_calls": 0
+        }
+      ]
+    },
+    {
+      "id": "F02",
+      "goal": "库中没有这种食材时说明未命中",
+      "passed": true,
+      "turns": [
+        {
+          "user": "家里有鸭梨，推荐一道菜",
+          "state": {
+            "pantry": [
+              "鸭梨"
+            ],
+            "taboos": [],
+            "pending_slots": [],
+            "pending_intent": null,
+            "pending_request": null,
+            "pending_wants_new": false,
+            "last_task_intent": null,
+            "last_task_request": null,
+            "last_dish_query": null,
+            "last_recipe_ids": [],
+            "used_recipe_ids": []
+          },
+          "result": "没有找到匹配的菜谱。可以用“家里有黄瓜”这样的说法补充其他食材。",
+          "failures": [],
+          "retrieval_calls": 1,
+          "fts_calls": 1,
+          "vector_calls": 0
+        }
+      ]
+    },
+    {
+      "id": "F03",
+      "goal": "同名做法可以按 ID 切换，耗尽后不重复",
+      "passed": true,
+      "turns": [
+        {
+          "user": "番茄炒蛋怎么做？",
+          "state": {
+            "pantry": [],
+            "taboos": [],
+            "pending_slots": [],
+            "pending_intent": null,
+            "pending_request": null,
+            "pending_wants_new": false,
+            "last_task_intent": "how_to",
+            "last_task_request": "番茄炒蛋怎么做？",
+            "last_dish_query": "番茄炒蛋",
+            "last_recipe_ids": [
+              105
+            ],
+            "used_recipe_ids": [
+              105
+            ]
+          },
+          "result": {
+            "dishes": [
+              {
+                "recipe_id": 105,
+                "name": "番茄炒蛋",
+                "reason": "来自菜谱库检索结果，按原步骤整理",
+                "ingredients": [
+                  "番茄",
+                  "鸡蛋",
+                  "葱",
+                  "盐",
+                  "油"
+                ],
+                "steps": [
+                  "番茄切块，葱切末，鸡蛋打散。",
+                  "热油炒熟鸡蛋后盛出，炒软番茄。",
+                  "鸡蛋回锅，加盐翻匀，撒葱末。"
+                ]
+              }
+            ]
+          },
+          "failures": [],
+          "retrieval_calls": 1,
+          "fts_calls": 1,
+          "vector_calls": 0
+        },
+        {
+          "user": "换一个",
+          "state": {
+            "pantry": [],
+            "taboos": [],
+            "pending_slots": [],
+            "pending_intent": null,
+            "pending_request": null,
+            "pending_wants_new": false,
+            "last_task_intent": "how_to",
+            "last_task_request": "番茄炒蛋怎么做？",
+            "last_dish_query": "番茄炒蛋",
+            "last_recipe_ids": [
+              106
+            ],
+            "used_recipe_ids": [
+              105,
+              106
+            ]
+          },
+          "result": {
+            "dishes": [
+              {
+                "recipe_id": 106,
+                "name": "番茄炒蛋",
+                "reason": "来自菜谱库检索结果，按原步骤整理",
+                "ingredients": [
+                  "番茄",
+                  "鸡蛋",
+                  "盐",
+                  "油"
+                ],
+                "steps": [
+                  "番茄切丁，鸡蛋打散。",
+                  "热油炒软番茄，加少许盐。",
+                  "倒入蛋液，翻炒到完全凝固。"
+                ]
+              }
+            ]
+          },
+          "failures": [],
+          "retrieval_calls": 1,
+          "fts_calls": 1,
+          "vector_calls": 0
+        },
+        {
+          "user": "再来一个",
+          "state": {
+            "pantry": [],
+            "taboos": [],
+            "pending_slots": [],
+            "pending_intent": null,
+            "pending_request": null,
+            "pending_wants_new": false,
+            "last_task_intent": "how_to",
+            "last_task_request": "番茄炒蛋怎么做？",
+            "last_dish_query": "番茄炒蛋",
+            "last_recipe_ids": [
+              106
+            ],
+            "used_recipe_ids": [
+              105,
+              106
+            ]
+          },
+          "result": "没有找到匹配的做法，请试试其他菜名。",
+          "failures": [],
+          "retrieval_calls": 1,
+          "fts_calls": 1,
+          "vector_calls": 0
+        }
+      ]
+    },
+    {
+      "id": "F04",
+      "goal": "识别菜名别名，过滤掉有葱的同名版本",
+      "passed": true,
+      "turns": [
+        {
+          "user": "我不吃葱，西红柿炒鸡蛋怎么做？",
+          "state": {
+            "pantry": [],
+            "taboos": [
+              "葱"
+            ],
+            "pending_slots": [],
+            "pending_intent": null,
+            "pending_request": null,
+            "pending_wants_new": false,
+            "last_task_intent": "how_to",
+            "last_task_request": "我不吃葱，西红柿炒鸡蛋怎么做？",
+            "last_dish_query": "西红柿炒鸡蛋",
+            "last_recipe_ids": [
+              106
+            ],
+            "used_recipe_ids": [
+              106
+            ]
+          },
+          "result": {
+            "dishes": [
+              {
+                "recipe_id": 106,
+                "name": "番茄炒蛋",
+                "reason": "来自菜谱库检索结果，按原步骤整理",
+                "ingredients": [
+                  "番茄",
+                  "鸡蛋",
+                  "盐",
+                  "油"
+                ],
+                "steps": [
+                  "番茄切丁，鸡蛋打散。",
+                  "热油炒软番茄，加少许盐。",
+                  "倒入蛋液，翻炒到完全凝固。"
+                ]
+              }
+            ]
+          },
+          "failures": [],
+          "retrieval_calls": 1,
+          "fts_calls": 1,
+          "vector_calls": 0
+        }
+      ]
+    },
+    {
+      "id": "F05",
+      "goal": "所有做法都冲突时明确拒绝，不能清除忌口",
+      "passed": true,
+      "turns": [
+        {
+          "user": "我不吃鸡蛋，番茄炒蛋怎么做？",
+          "state": {
+            "pantry": [],
+            "taboos": [
+              "鸡蛋"
+            ],
+            "pending_slots": [],
+            "pending_intent": null,
+            "pending_request": null,
+            "pending_wants_new": false,
+            "last_task_intent": null,
+            "last_task_request": null,
+            "last_dish_query": null,
+            "last_recipe_ids": [],
+            "used_recipe_ids": []
+          },
+          "result": "当前找到的做法都含有忌口食材，请换一道菜。",
+          "failures": [],
+          "retrieval_calls": 1,
+          "fts_calls": 1,
+          "vector_calls": 0
+        }
+      ]
+    },
+    {
+      "id": "F06",
+      "goal": "库存别名归一后匹配实有配料",
+      "passed": true,
+      "turns": [
+        {
+          "user": "冰箱里有马铃薯，推荐一道菜",
+          "state": {
+            "pantry": [
+              "马铃薯"
+            ],
+            "taboos": [],
+            "pending_slots": [],
+            "pending_intent": null,
+            "pending_request": null,
+            "pending_wants_new": false,
+            "last_task_intent": "menu",
+            "last_task_request": "冰箱里有马铃薯，推荐一道菜",
+            "last_dish_query": "",
+            "last_recipe_ids": [
+              108
+            ],
+            "used_recipe_ids": [
+              108
+            ]
+          },
+          "result": {
+            "dishes": [
+              {
+                "recipe_id": 108,
+                "name": "土豆丝",
+                "reason": "用到现有食材马铃薯",
+                "ingredients": [
+                  "土豆",
+                  "油",
+                  "盐",
+                  "醋"
+                ],
+                "steps": [
+                  "土豆去皮切丝，冲洗后沥干。",
+                  "热油快炒至熟，加醋和少许盐。"
+                ]
+              }
+            ]
+          },
+          "failures": [],
+          "retrieval_calls": 1,
+          "fts_calls": 1,
+          "vector_calls": 0
+        }
+      ]
+    },
+    {
+      "id": "F07",
+      "goal": "先记库存，再按指定道数覆盖两种主料",
+      "passed": true,
+      "turns": [
+        {
+          "user": "冰箱里有黄瓜、土豆",
+          "state": {
+            "pantry": [
+              "黄瓜",
+              "土豆"
+            ],
+            "taboos": [],
+            "pending_slots": [],
+            "pending_intent": null,
+            "pending_request": null,
+            "pending_wants_new": false,
+            "last_task_intent": null,
+            "last_task_request": null,
+            "last_dish_query": null,
+            "last_recipe_ids": [],
+            "used_recipe_ids": []
+          },
+          "result": "已记录食材 黄瓜、土豆",
+          "failures": [],
+          "retrieval_calls": 0,
+          "fts_calls": 0,
+          "vector_calls": 0
+        },
+        {
+          "user": "两个人吃，推荐两道菜",
+          "state": {
+            "pantry": [
+              "黄瓜",
+              "土豆"
+            ],
+            "taboos": [],
+            "pending_slots": [],
+            "pending_intent": null,
+            "pending_request": null,
+            "pending_wants_new": false,
+            "last_task_intent": "menu",
+            "last_task_request": "两个人吃，推荐两道菜",
+            "last_dish_query": "",
+            "last_recipe_ids": [
+              101,
+              108
+            ],
+            "used_recipe_ids": [
+              101,
+              108
+            ]
+          },
+          "result": {
+            "dishes": [
+              {
+                "recipe_id": 101,
+                "name": "花生拌黄瓜",
+                "reason": "用到现有食材黄瓜",
+                "ingredients": [
+                  "黄瓜",
+                  "熟花生",
+                  "醋",
+                  "盐"
+                ],
+                "steps": [
+                  "黄瓜拍开切段，放入碗中。",
+                  "加醋和少许盐拌匀，最后撒上熟花生。"
+                ]
+              },
+              {
+                "recipe_id": 108,
+                "name": "土豆丝",
+                "reason": "用到现有食材土豆",
+                "ingredients": [
+                  "土豆",
+                  "油",
+                  "盐",
+                  "醋"
+                ],
+                "steps": [
+                  "土豆去皮切丝，冲洗后沥干。",
+                  "热油快炒至熟，加醋和少许盐。"
+                ]
+              }
+            ]
+          },
+          "failures": [],
+          "retrieval_calls": 1,
+          "fts_calls": 1,
+          "vector_calls": 0
+        }
+      ]
+    },
+    {
+      "id": "F08",
+      "goal": "限制条件位于菜名之后仍应生效",
+      "passed": true,
+      "turns": [
+        {
+          "user": "番茄炒蛋怎么做，不要加葱",
+          "state": {
+            "pantry": [],
+            "taboos": [
+              "葱"
+            ],
+            "pending_slots": [],
+            "pending_intent": null,
+            "pending_request": null,
+            "pending_wants_new": false,
+            "last_task_intent": "how_to",
+            "last_task_request": "番茄炒蛋怎么做，不要加葱",
+            "last_dish_query": "番茄炒蛋",
+            "last_recipe_ids": [
+              106
+            ],
+            "used_recipe_ids": [
+              106
+            ]
+          },
+          "result": {
+            "dishes": [
+              {
+                "recipe_id": 106,
+                "name": "番茄炒蛋",
+                "reason": "来自菜谱库检索结果，按原步骤整理",
+                "ingredients": [
+                  "番茄",
+                  "鸡蛋",
+                  "盐",
+                  "油"
+                ],
+                "steps": [
+                  "番茄切丁，鸡蛋打散。",
+                  "热油炒软番茄，加少许盐。",
+                  "倒入蛋液，翻炒到完全凝固。"
+                ]
+              }
+            ]
+          },
+          "failures": [],
+          "retrieval_calls": 1,
+          "fts_calls": 1,
+          "vector_calls": 0
+        }
+      ]
+    },
+    {
+      "id": "F09",
+      "goal": "多项忌口与逗号后的库存一起生效",
+      "passed": true,
+      "turns": [
+        {
+          "user": "我不吃蒜和花生，有黄瓜可以做什么菜？",
+          "state": {
+            "pantry": [
+              "黄瓜"
+            ],
+            "taboos": [
+              "蒜",
+              "花生"
+            ],
+            "pending_slots": [],
+            "pending_intent": null,
+            "pending_request": null,
+            "pending_wants_new": false,
+            "last_task_intent": "menu",
+            "last_task_request": "我不吃蒜和花生，有黄瓜可以做什么菜？",
+            "last_dish_query": "",
+            "last_recipe_ids": [
+              103
+            ],
+            "used_recipe_ids": [
+              103
+            ]
+          },
+          "result": {
+            "dishes": [
+              {
+                "recipe_id": 103,
+                "name": "姜醋黄瓜",
+                "reason": "用到现有食材黄瓜",
+                "ingredients": [
+                  "黄瓜",
+                  "姜",
+                  "醋",
+                  "糖"
+                ],
+                "steps": [
+                  "黄瓜切薄片，姜切细丝。",
+                  "用醋和少许糖调汁，加入黄瓜与姜丝拌匀。"
+                ]
+              }
+            ]
+          },
+          "failures": [],
+          "retrieval_calls": 1,
+          "fts_calls": 1,
+          "vector_calls": 0
+        }
+      ]
+    },
+    {
+      "id": "F10",
+      "goal": "过敏表达在澄清阶段只更新限制，不触发检索",
+      "passed": true,
+      "turns": [
+        {
+          "user": "明天推荐一道菜",
+          "state": {
+            "pantry": [],
+            "taboos": [],
+            "pending_slots": [
+              "pantry"
+            ],
+            "pending_intent": "menu",
+            "pending_request": "明天推荐一道菜",
+            "pending_wants_new": false,
+            "last_task_intent": null,
+            "last_task_request": null,
+            "last_dish_query": null,
+            "last_recipe_ids": [],
+            "used_recipe_ids": []
+          },
+          "result": "冰箱里有哪些食材？可以用顿号分隔，比如黄瓜、土豆、洋葱。",
+          "failures": [],
+          "retrieval_calls": 0,
+          "fts_calls": 0,
+          "vector_calls": 0
+        },
+        {
+          "user": "我对花生过敏",
+          "state": {
+            "pantry": [],
+            "taboos": [
+              "花生"
+            ],
+            "pending_slots": [
+              "pantry"
+            ],
+            "pending_intent": "menu",
+            "pending_request": "明天推荐一道菜",
+            "pending_wants_new": false,
+            "last_task_intent": null,
+            "last_task_request": null,
+            "last_dish_query": null,
+            "last_recipe_ids": [],
+            "used_recipe_ids": []
+          },
+          "result": "冰箱里有哪些食材？可以用顿号分隔，比如黄瓜、土豆、洋葱。",
+          "failures": [],
+          "retrieval_calls": 0,
+          "fts_calls": 0,
+          "vector_calls": 0
+        },
+        {
+          "user": "黄瓜",
+          "state": {
+            "pantry": [
+              "黄瓜"
+            ],
+            "taboos": [
+              "花生"
+            ],
+            "pending_slots": [],
+            "pending_intent": null,
+            "pending_request": null,
+            "pending_wants_new": false,
+            "last_task_intent": "menu",
+            "last_task_request": "明天推荐一道菜",
+            "last_dish_query": "",
+            "last_recipe_ids": [
+              102
+            ],
+            "used_recipe_ids": [
+              102
+            ]
+          },
+          "result": {
+            "dishes": [
+              {
+                "recipe_id": 102,
+                "name": "蒜香拍黄瓜",
+                "reason": "用到现有食材黄瓜",
+                "ingredients": [
+                  "黄瓜",
+                  "蒜",
+                  "醋",
+                  "盐"
+                ],
+                "steps": [
+                  "黄瓜拍碎切段，蒜切末。",
+                  "用盐、醋和蒜末拌匀黄瓜。"
+                ]
+              }
+            ]
+          },
+          "failures": [],
+          "retrieval_calls": 1,
+          "fts_calls": 1,
+          "vector_calls": 0
+        }
+      ]
+    }
+  ],
+  "config": {
+    "cases_sha256": "fbd8b87aa39673092144d0513b0d40dbb3eb0aa8c6f2913700d9908cd061ac06",
+    "seed": 42,
+    "candidate_limit": null,
+    "max_cases": 0,
+    "recipes_sha256": "d83d322e7163e85a0260be17c8891a41bd964211d912c56cbc54e69c2d5009a1"
+  }
+}

@@ -33,10 +33,10 @@ import requests
 # ========== 文件路径配置 ==========
 
 # 下厨房基础菜谱 jsonl（每行一个菜谱 dict，包含 dish/name/recipeIngredient/recipeInstructions 等）
-BASE_RECIPES_PATH = Path("E:\Agentic recipe\clean_recipes.jsonl")
+BASE_RECIPES_PATH = Path("clean_recipes.jsonl")
 
 # 输出的 SFT 数据集
-OUTPUT_SFT_PATH = Path("E:\Agentic recipe\sft_recipes_planning_multi_500.jsonl")
+OUTPUT_SFT_PATH = Path("sft_recipes_planning_multi_500.jsonl")
 
 # 期望菜品数量
 NUM_DISHES = 500

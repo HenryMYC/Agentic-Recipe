@@ -1,0 +1,51 @@
+{
+  "scope": "人工设计的路由、对话状态与菜单约束回归用例。每个用例从空会话开始，用固定候选隔离外部检索与模型。仅用于定位缺陷。",
+  "candidates": [
+    {"recipe_id": 11, "dish": "花生拌黄瓜", "ingredients": ["黄瓜","花生"], "steps": ["拌匀"], "score": 1.0},
+    {"recipe_id": 12, "dish": "拍黄瓜", "ingredients": ["黄瓜","蒜"], "steps": ["拍碎后拌匀"], "score": 0.8},
+    {"recipe_id": 13, "dish": "土豆丝", "ingredients": ["土豆"], "steps": ["切丝"], "score": 0.6}
+  ],
+  "cases": [
+    {"id":"D01","goal":"问候时不检索","turns":[
+      {"user":"你好","retrieve":false,"pending":["pantry","taboos"]}
+    ]},
+    {"id":"D02","goal":"单独补充库存时只记忆","turns":[
+      {"user":"冰箱里有黄瓜、土豆","retrieve":false,"pantry":["黄瓜","土豆"]}
+    ]},
+    {"id":"D03","goal":"缺食材时追问，补充后恢复任务，换菜时排除旧 ID","turns":[
+      {"user":"推荐一道菜","retrieve":false,"pending":["pantry"]},
+      {"user":"黄瓜","retrieve":true,"count":1,"pantry":["黄瓜"],"pending":[]},
+      {"user":"换一个","retrieve":true,"count":1,"fresh":true}
+    ]},
+    {"id":"D04","goal":"先前单独记录的忌口持续生效","turns":[
+      {"user":"我不吃花生","retrieve":false,"taboos":["花生"]},
+      {"user":"家里有黄瓜，推荐一道菜","count":1,"taboos":["花生"],"forbid":["花生"],"must_use":["黄瓜"]}
+    ]},
+    {"id":"D05","goal":"复合请求必须与分轮请求同样遵守忌口","turns":[
+      {"user":"我不吃花生，家里有黄瓜，推荐一道菜","count":1,"taboos":["花生"],"forbid":["花生"],"must_use":["黄瓜"]}
+    ]},
+    {"id":"D06","goal":"换菜时先应用新增禁用项","turns":[
+      {"user":"家里有黄瓜，推荐一道菜","count":1},
+      {"user":"换一个，我不吃蒜","taboos":["蒜"],"forbid":["蒜"],"fresh":true}
+    ]},
+    {"id":"D07","goal":"识别后置的过敏表达并阻止对应候选","turns":[
+      {"user":"我对花生过敏，家里有黄瓜，推荐一道菜","taboos":["花生"],"forbid":["花生"]}
+    ]},
+    {"id":"D08","goal":"候选与库存无交集时不得虚构使用了鸡蛋","pool":[13],"turns":[
+      {"user":"家里有鸡蛋，推荐一道菜","no_false_anchor":"鸡蛋"}
+    ]},
+    {"id":"D09","goal":"人数不应覆盖菜数","turns":[
+      {"user":"家里有黄瓜、土豆，两个人吃，推荐一道菜","count":1}
+    ]},
+    {"id":"D10","goal":"要求两道菜时覆盖两种主料并去重","turns":[
+      {"user":"家里有黄瓜、土豆，推荐两道菜","count":2,"unique":true,"must_use":["黄瓜","土豆"]}
+    ]},
+    {"id":"D11","goal":"全部候选冲突时不返回禁用菜品","pool":[11],"turns":[
+      {"user":"我不吃花生","taboos":["花生"]},
+      {"user":"家里有黄瓜，推荐一道菜","retrieve":true,"count":0,"forbid":["花生"],"reply_contains":"忌口"}
+    ]},
+    {"id":"D12","goal":"首轮含时间词的推荐不应被当成换菜命令","turns":[
+      {"user":"明天家里有黄瓜，推荐一道菜","retrieve":true,"count":1,"must_use":["黄瓜"]}
+    ]}
+  ]
+}
