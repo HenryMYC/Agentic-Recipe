@@ -12,8 +12,8 @@ import sys
 if not __package__:  # Preserve python src/agentic_recipe/recipe_agent_v3/main.py
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from agentic_recipe.recipe_agent_v3.recipe_agent.agent import agent_step
-from agentic_recipe.recipe_agent_v3.recipe_agent.renderer import try_parse_agent_json
+from agentic_recipe.recipe_agent_v3.recipe_agent.harness import run_turn
+from agentic_recipe.recipe_agent_v3.recipe_agent.renderer import render, try_parse_agent_json
 from agentic_recipe.recipe_agent_v3.recipe_agent.runtime import add_runtime_args, resolve_mode, runtime
 from agentic_recipe.recipe_agent_v3.recipe_agent.state import DialogueState
 
@@ -27,18 +27,6 @@ DEMO_TURNS = (
 )
 
 
-def render(raw: str) -> str:
-    parsed = try_parse_agent_json(raw)
-    if parsed is None:
-        return raw
-    lines = []
-    for dish in parsed["dishes"]:
-        lines.append(f"{dish['name']}  ·  来源 #{dish['recipe_id']}  ·  {dish['reason']}")
-        lines.append("  食材  " + "、".join(dish["ingredients"]))
-        lines.extend(f"  {i}. {step}" for i, step in enumerate(dish["steps"], 1))
-    return "\n".join(lines)
-
-
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="中文菜谱多轮助手，默认使用内置 SQLite FTS5 示例库。")
     parser.add_argument("--mode", choices=("fts", "full"))
@@ -47,12 +35,16 @@ def main(argv: list[str] | None = None) -> int:
     group.add_argument("-q", "--query", action="append", help="可重复指定，按顺序在同一会话中执行")
     parser.add_argument("--json", action="store_true", help="每轮输出一行 JSON")
     parser.add_argument("--session-file", "--session_file", type=Path)
+    parser.add_argument("--trace-file", type=Path, help="追加脱敏 JSONL 执行记录")
     parser.add_argument("--log-file", "--log_file", type=Path)
     add_runtime_args(parser)
     args = parser.parse_args(argv)
     mode = resolve_mode(parser, args, "fts")
     if args.demo and (mode != "fts" or args.session_file):
         parser.error("--demo 使用独立的内存会话，不能指定外部模型或会话文件。")
+    paths = [x.resolve() for x in (args.session_file, args.log_file, args.trace_file) if x]
+    if len(set(paths)) != len(paths):
+        parser.error("会话、日志和 Trace 文件须分别保存。")
     if args.log_file:
         logging.basicConfig(filename=args.log_file, encoding="utf-8", level=logging.INFO)
     scripted = DEMO_TURNS if args.demo else args.query
@@ -82,13 +74,22 @@ def main(argv: list[str] | None = None) -> int:
                     print(f"\n你 › {msg}")
                 if msg.strip() == "/reset":
                     state = DialogueState()
-                    raw = "会话已清空。"
+                    raw, fields = "会话已清空。", {"state_version": 0, "status": "ok"}
                 else:
-                    raw = agent_step(state, store, tokenizer, model, user_text=msg)
+                    result = run_turn(state, store, tokenizer, model, user_text=msg)
+                    raw, fields = result.raw, result.fields()
+                    if args.trace_file:
+                        args.trace_file.parent.mkdir(parents=True, exist_ok=True)
+                        with args.trace_file.open("a", encoding="utf-8") as out:
+                            print(json.dumps(result.trace, ensure_ascii=False), file=out)
                 if raw == "__EXIT__":
                     break
                 if args.json:
-                    print(json.dumps(try_parse_agent_json(raw) or {"reply": raw}, ensure_ascii=False))
+                    print(
+                        json.dumps(
+                            {**(try_parse_agent_json(raw) or {"reply": raw}), **fields}, ensure_ascii=False
+                        )
+                    )
                 else:
                     print(render(raw))
                 if args.session_file:

@@ -181,3 +181,15 @@ def render_assistant_output(resp_text: str) -> str:
     if obj is None:
         return resp_text
     return render_dishes_text(obj)
+
+
+def render(raw: str) -> str:
+    parsed = try_parse_agent_json(raw)
+    if parsed is None:
+        return raw
+    lines = []
+    for dish in parsed["dishes"]:
+        lines.append(f"{dish['name']}  ·  来源 #{dish['recipe_id']}  ·  {dish['reason']}")
+        lines.append("  食材  " + "、".join(dish["ingredients"]))
+        lines.extend(f"  {i}. {step}" for i, step in enumerate(dish["steps"], 1))
+    return "\n".join(lines)
