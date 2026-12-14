@@ -2,7 +2,7 @@
 
 中文菜谱检索与多轮菜单规划助手。用户可以分几轮补充食材和忌口，临时换菜，或查询某道菜的做法。每道菜都带有可回查的 `recipe_id`，配料和步骤直接取自检索记录。
 
-**[72 秒终端演示](docs/demo/phase1.mp4) · [Phase 1 设计与验收](docs/phase1.md) · [技术方案](docs/agent-design.md) · [交付进度](docs/roadmap.md)**
+**[72 秒终端演示](docs/demo/phase1.mp4) · [Phase 1 设计与验收](docs/phase1.md) · [Phase 1.5 评测报告](docs/phase1.5.md) · [技术方案](docs/agent-design.md) · [交付进度](docs/roadmap.md)**
 
 ## 先跑一段对话
 
@@ -41,15 +41,27 @@ agentic-recipe -q "推荐一道菜" -q "家里有黄瓜，我不吃花生" -q "�
 | 固定候选，Phase 1 | **12 / 12** | **17 / 17** | [逐题结果与差异](docs/reports/phase1-fixed.json) |
 | SQLite FTS5，Phase 1 | **10 / 10** | **17 / 17** | [真实检索记录](docs/reports/phase1-fts.json) |
 
-[固定候选题单](docs/examples/dialogue-cases.json)隔离对话逻辑，定位了新增忌口漏记、虚构食材、人数误判和时间词误路由等问题。[FTS 题单](docs/examples/fts-cases.json)独立运行，实际执行 13 次全文检索，检查来源 ID、同名菜、无结果和换菜。两组均为手写回归用例，未调用生成模型，不能据此推断开放域准确率。
+[固定候选题单](evals/datasets/regression/dialogue.jsonl)隔离对话逻辑，定位了新增忌口漏记、虚构食材、人数误判和时间词误路由等问题。[FTS 题单](evals/datasets/regression/retrieval.jsonl)独立运行，实际执行 13 次全文检索，检查来源 ID、同名菜、无结果和换菜。两组均为手写回归用例，未调用生成模型，不能据此推断开放域准确率。
 
 ```bash
+recipe-eval --validate
 python -m pytest -q
 recipe-eval --mode fixed --baseline docs/examples/dialogue-baseline.json --report outputs/fixed.json
 recipe-eval --mode fts --report outputs/fts.json
 ```
 
-本地有 `47ff1e9` 的 Git 历史时，还可以执行 `python scripts/verify_baseline.py`，直接用旧代码核对修复前的每一轮。普通评测无需历史提交。[CI](.github/workflows/ci.yml) 分别运行两套评测并上传 JSON，检查失败时返回非零退出码。
+本地有 `47ff1e9` 的 Git 历史时，还可以执行 `python scripts/verify_baseline.py`，直接用旧代码核对修复前的每一轮。普通评测无需历史提交。[CI](.github/workflows/ci.yml) 对这两套题要求全部通过，并上传 JSON 和 Markdown。
+
+## Phase 1.5 · 为下一轮开发准备验收题
+
+新增 63 个 Phase 2 场景，首次严格回放通过 **45/63**。另有 30 个开发样例，通过 **21/30**。两组都用于发现待修问题，未经过独立人工复核。[评测工作区](evals/README.md)提供题单、[标注规范](docs/annotation-guideline.md)和[评分规则](docs/evaluation-design.md)。
+
+```bash
+recipe-eval --suite phase2 --case-id T11 --report outputs/T11.json
+recipe-eval --suite phase2 --report outputs/phase2.json --markdown outputs/phase2.md
+```
+
+当前严格验收会写出报告并返回 `1`。例如 T11 模拟工具返回一个不存在的菜谱 ID，暴露了菜单提交前缺少来源校验的问题。CI 对 Phase 2 逐轮检查新增失败。已知问题仍在报告中显示，开发集只参与格式和数据划分检查。见[首次验收结果和修复顺序](docs/phase1.5.md)。
 
 ## 模块和限制
 
@@ -64,5 +76,5 @@ recipe-eval --mode fts --report outputs/fts.json
 
 ## 可选模型和历史实验
 
-- `python -m pip install .` 安装轻量运行版。`.[test]` 额外安装 pytest。`.[full]` 增加 v3 模型推理、向量检索和 HTTP 依赖。完整模式需要另备同一批次的 SQLite、FAISS、元数据、嵌入模型和 Qwen 权重，详见 [v3 说明](src/agentic_recipe/recipe_agent_v3/README.md)。
+- `python -m pip install .` 安装轻量运行版。`.[eval]` 安装评测所需的 JSON Schema 校验库，`.[test]` 同时安装评测依赖和 pytest。`.[full]` 增加 v3 模型推理、向量检索和 HTTP 依赖。完整模式需要另备同一批次的 SQLite、FAISS、元数据、嵌入模型和 Qwen 权重，详见 [v3 说明](src/agentic_recipe/recipe_agent_v3/README.md)。
 - [多视图索引构建](src/agentic_recipe/RAG/build_rag_index_sqlite_faiss.py)、[早期整篇检索](src/agentic_recipe/build_rag_index.py)、[训练脚本](src/agentic_recipe/training/)和[配置](config/default_config.json)保留用于研究。早期索引格式与 v3 不通用。训练另需语料和相应依赖，Phase 1 未复跑 SFT、GRPO 或全量模型实验。

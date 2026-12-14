@@ -1,0 +1,100 @@
+{
+  "config": {
+    "suite": "dev",
+    "mode": "fts",
+    "schema_version": "1.0",
+    "split": "dev",
+    "dataset_version": "demo-v1",
+    "cases_sha256": "787403297eef5ab8a272a5414ba97ff597f90f08b7723e8b510470612994e9a9",
+    "seed": 42,
+    "candidate_limit": null,
+    "max_cases": 0,
+    "recipes_sha256": "d83d322e7163e85a0260be17c8891a41bd964211d912c56cbc54e69c2d5009a1"
+  },
+  "summary": {
+    "mode": "fts",
+    "cases": 30,
+    "passed_cases": 21,
+    "pass_rate_case": 0.7,
+    "turns": 42,
+    "passed_turns": 32,
+    "failed_turns": 10,
+    "pass_rate_turn": 0.7619047619047619,
+    "failed_assertions": 41,
+    "retrieval_calls": 33,
+    "fts_calls": 33,
+    "vector_calls": 0,
+    "failures_by_stage": {
+      "intent": 3,
+      "tools": 4,
+      "retrieval": 3,
+      "output": 16,
+      "constraints": 5,
+      "evidence": 7,
+      "state": 3
+    },
+    "by_category": {
+      "retrieval": {
+        "cases": 10,
+        "passed_cases": 7
+      },
+      "intent": {
+        "cases": 10,
+        "passed_cases": 8
+      },
+      "e2e": {
+        "cases": 10,
+        "passed_cases": 6
+      }
+    },
+    "by_priority": {
+      "P1": {
+        "cases": 30,
+        "passed_cases": 21
+      }
+    }
+  },
+  "failures": [
+    "DEV03/1/constraints/must_include",
+    "DEV03/1/evidence/missing",
+    "DEV03/1/intent/intent",
+    "DEV03/1/output/dish_count",
+    "DEV03/1/output/recipe_ids",
+    "DEV03/1/retrieval/missing",
+    "DEV03/1/tools/required",
+    "DEV03/1/tools/views",
+    "DEV04/1/constraints/must_include",
+    "DEV04/1/evidence/missing",
+    "DEV04/1/intent/intent",
+    "DEV04/1/output/dish_count",
+    "DEV04/1/output/recipe_ids",
+    "DEV04/1/retrieval/missing",
+    "DEV04/1/tools/required",
+    "DEV04/1/tools/views",
+    "DEV10/1/constraints/must_include",
+    "DEV10/1/evidence/missing",
+    "DEV10/1/output/dish_count",
+    "DEV10/1/output/recipe_ids",
+    "DEV10/1/retrieval/any_of",
+    "DEV17/1/constraints/must_include",
+    "DEV17/1/evidence/missing",
+    "DEV17/1/output/acceptable_recipe_ids",
+    "DEV17/1/output/dish_count",
+    "DEV17/1/state/pantry_equals",
+    "DEV18/1/constraints/must_include",
+    "DEV18/1/evidence/missing",
+    "DEV18/1/output/acceptable_recipe_ids",
+    "DEV18/1/output/dish_count",
+    "DEV22/1/state/taboos",
+    "DEV23/2/evidence/missing",
+    "DEV23/2/output/acceptable_recipe_ids",
+    "DEV23/2/output/dish_count",
+    "DEV27/2/state/taboos_equals",
+    "DEV27/3/evidence/missing",
+    "DEV27/3/output/dish_count",
+    "DEV27/3/output/recipe_ids",
+    "DEV28/3/intent/intent",
+    "DEV28/3/output/reply_contains",
+    "DEV28/3/output/reply_contains_any"
+  ]
+}

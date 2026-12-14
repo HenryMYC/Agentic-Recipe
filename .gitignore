@@ -24,6 +24,17 @@ agent_eval_report.json
 # Raw/processed datasets and generated evaluation data
 data/
 *.jsonl
+!evals/datasets/regression/dialogue.jsonl
+!evals/datasets/regression/retrieval.jsonl
+!evals/datasets/regression/phase2/intent.jsonl
+!evals/datasets/regression/phase2/state.jsonl
+!evals/datasets/regression/phase2/tools.jsonl
+!evals/datasets/regression/phase2/e2e.jsonl
+!evals/datasets/dev/tasks.jsonl
+evals/datasets/holdout/*
+!evals/datasets/holdout/README.md
+evals/datasets/bad_cases/*
+!evals/datasets/bad_cases/README.md
 clean_recipes.jsonl
 raw_ingredient_candidates.txt
 fridge_ingredient_vocab*.txt

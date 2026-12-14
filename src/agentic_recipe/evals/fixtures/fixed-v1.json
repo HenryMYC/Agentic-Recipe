@@ -1,0 +1,37 @@
+[
+  {
+    "recipe_id": 11,
+    "dish": "花生拌黄瓜",
+    "ingredients": [
+      "黄瓜",
+      "花生"
+    ],
+    "steps": [
+      "拌匀"
+    ],
+    "score": 1.0
+  },
+  {
+    "recipe_id": 12,
+    "dish": "拍黄瓜",
+    "ingredients": [
+      "黄瓜",
+      "蒜"
+    ],
+    "steps": [
+      "拍碎后拌匀"
+    ],
+    "score": 0.8
+  },
+  {
+    "recipe_id": 13,
+    "dish": "土豆丝",
+    "ingredients": [
+      "土豆"
+    ],
+    "steps": [
+      "切丝"
+    ],
+    "score": 0.6
+  }
+]

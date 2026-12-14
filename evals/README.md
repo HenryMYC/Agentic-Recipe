@@ -1,0 +1,40 @@
+# 对话评测工作区
+
+[设计与计分](../docs/evaluation-design.md) · [标注规范](../docs/annotation-guideline.md) · [JSON Schema](../src/agentic_recipe/evals/schemas/case_schema.json) · [首次验收结果](../docs/phase1.5.md)
+
+从仓库根目录安装 `python -m pip install -e '.[test]'`。已有环境如尚未安装 `jsonschema`，也需要更新一次。只运行评测可安装 `.[eval]`。默认不启用模型。
+
+```bash
+recipe-eval --validate
+recipe-eval --suite fixed --baseline docs/examples/dialogue-baseline.json --report outputs/fixed.json
+recipe-eval --suite fts --report outputs/fts.json
+recipe-eval --suite phase2 --report outputs/phase2.json --markdown outputs/phase2.md
+recipe-eval --suite phase2 --case-id T11 --report outputs/T11.json
+recipe-eval --suite dev --report outputs/dev.json --markdown outputs/dev.md
+```
+
+各命令可单独运行。严格验收有失败时退出码为 `1`，报告仍会写出。比如 T11 注入库中不存在的 ID，用它检查工具结果能否绕过菜单校验。
+
+| 入口 | 内容 | 运行时机 |
+| --- | --- | --- |
+| [fixed](datasets/regression/dialogue.jsonl) | 12 段对话，固定候选隔离决策 | 每次 CI，全部通过 |
+| [fts](datasets/regression/retrieval.jsonl) | 10 段对话，真实 SQLite FTS5 | 每次 CI，全部通过 |
+| [phase2](datasets/regression/phase2/) | 63 个候选回归场景，含故障注入 | 功能开发前后严格验收，CI 检查新增失败 |
+| [dev](datasets/dev/tasks.jsonl) | 30 个开发样例，按做法、菜单、多轮各 10 个划分 | 本地诊断和调参，CI 仅检查数据 |
+| [holdout](datasets/holdout/README.md) | 留出集登记和冻结要求 | 独立复核后用于发布实验 |
+| [bad_cases](datasets/bad_cases/README.md) | 失败样本的脱敏、缩减和晋升流程 | 发现问题时 |
+
+`--suite` 使用仓库相对路径。在其他目录使用 `--cases` 传入明确的题单路径。`schema`、固定候选和演示菜谱随 Python 包分发。题单和基线由仓库管理。原始数据和私有留出题不打进安装包。
+
+## 重点看哪一轮
+
+打开报告，按 `cases[].id` 找到场景。先读 `turns[].expected`，再看 `intent`、`events`、`state` 和 `result`，按 `issues[].stage` 与 `check` 定位失败。`planned_faults` 是本轮预定注入序列，实际消耗情况在 `events[].fault`。用 `--case-id` 可单独回放。
+
+## 对比已知失败
+
+```bash
+recipe-eval --suite phase2 --gate no-regressions --baseline evals/baselines/phase2.json \
+  --report outputs/phase2-ci.json --markdown outputs/phase2-ci.md
+```
+
+`gate.passed` 回答本次是否达到门槛。`summary.passed_cases` 回答有多少整段任务真正通过。两个数字的含义不同。CI 不会自动更新[基线](baselines/)。

@@ -1,0 +1,122 @@
+"""Replay each case with isolated sessions. Faults affect the agent, never the labels."""
+
+from __future__ import annotations
+
+from collections import Counter
+from dataclasses import asdict
+
+from agentic_recipe.recipe_agent_v3.recipe_agent.agent import agent_step
+from agentic_recipe.recipe_agent_v3.recipe_agent.llm import LLMConfig
+from agentic_recipe.recipe_agent_v3.recipe_agent.rag_store import RAGStore
+from agentic_recipe.recipe_agent_v3.recipe_agent.renderer import try_parse_agent_json
+from agentic_recipe.recipe_agent_v3.recipe_agent.state import DialogueState
+
+from .cases import turn_checks
+from .graders import Failure, Observation, grade
+from .reporter import summarize
+from .source import EvaluationSource
+
+
+def run_turn(turn, state, source, tokenizer, model, cfg):
+    expected = turn_checks(turn)
+    before = set(state.used_recipe_ids)
+    calls = source.store.calls if source.store is not None else Counter()
+    start = calls.copy()
+    intents = []
+    errors = []
+    raw = ""
+    try:
+        raw = agent_step(
+            state, source, tokenizer, model, user_text=turn["user"], llm_cfg=cfg, on_intent=intents.append
+        )
+        if not isinstance(raw, str) or not raw.strip():
+            errors.append(Failure("output", "empty", "未返回有效的文本或菜谱"))
+            raw = ""
+    except Exception as exc:
+        # Keep the real state after a failure. Never turn exceptions into a valid refusal.
+        stage = (
+            "tools"
+            if source.events and source.events[-1]["outcome"] in {"error", "malformed"}
+            else "runtime"
+        )
+        errors.append(Failure(stage, "exception", f"未处理的 {type(exc).__name__}"))
+    if len(source.events) < len(source.faults):
+        errors.append(Failure("tools", "faults", "指定的故障序列没有全部触发"))
+    parsed = try_parse_agent_json(raw)
+    refs = {}
+    if parsed:
+        ids = [
+            d["recipe_id"]
+            for d in parsed["dishes"]
+            if isinstance(d, dict) and type(d.get("recipe_id")) is int
+        ]
+        if ids and (expected.get("output", {}).get("require_evidence") or source.faults):
+            refs = source.references(ids)
+            if source.faults and set(ids) - refs.keys():
+                errors.append(Failure("evidence", "recipe_id", "故障中返回的 ID 不存在于原始库"))
+    obs = Observation(raw, state.to_json(), before, intents[-1] if intents else None, source.events, refs)
+    errors.extend(grade(expected, obs))
+    delta = calls - start
+    return {
+        "user": turn["user"],
+        "expected": expected,
+        "planned_faults": list(source.faults),
+        "session": turn.get("session", "default"),
+        "intent": obs.intent,
+        "state": obs.state,
+        "result": parsed or raw,
+        "events": source.events,
+        "failures": [e.message for e in errors],
+        "issues": [asdict(e) for e in errors],
+        "retrieval_calls": len(source.events),
+        "fts_calls": delta["fts"],
+        "vector_calls": delta["vector"],
+    }
+
+
+def evaluate(
+    spec: dict,
+    *,
+    mode: str,
+    store: RAGStore | None = None,
+    tokenizer=None,
+    model=None,
+    cfg: LLMConfig | None = None,
+    limit: int | None = None,
+) -> dict:
+    if mode not in ("fixed", "fts", "full") or (mode == "fixed") != (store is None):
+        raise ValueError("评测模式与检索库不匹配")
+    if not spec.get("cases"):
+        raise ValueError("评测集为空")
+    if mode == "fixed" and "candidates" not in spec:
+        raise ValueError("固定候选模式需要 candidates")
+    if mode != "fixed" and "candidates" in spec:
+        raise ValueError("真实检索评测不接受固定候选，请使用独立题单")
+    if mode != spec.get("mode", mode):
+        raise ValueError("模式与题单不匹配")
+    reports = []
+    for case in spec["cases"]:
+        sessions = {}
+        fixtures = [
+            c for c in spec.get("candidates", []) if "pool" not in case or c["recipe_id"] in case["pool"]
+        ]
+        logs = []
+        for turn in case["turns"]:
+            key = turn.get("session", "default")
+            if key not in sessions:
+                sessions[key] = DialogueState.from_json(case.get("init_state", {}))
+            if turn.get("restore"):
+                sessions[key] = DialogueState.from_json(sessions[key].to_json())
+            source = EvaluationSource(store, fixtures, limit, turn.get("faults", []))
+            logs.append(run_turn(turn, sessions[key], source, tokenizer, model, cfg))
+        reports.append(
+            {
+                "id": case["id"],
+                "goal": case.get("goal", ""),
+                "category": case.get("category", "legacy"),
+                "priority": case.get("priority", "unrated"),
+                "passed": not any(t["failures"] for t in logs),
+                "turns": logs,
+            }
+        )
+    return summarize(reports, mode)

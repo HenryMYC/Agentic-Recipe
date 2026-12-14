@@ -1,0 +1,137 @@
+{
+  "config": {
+    "suite": "phase2",
+    "mode": "fts",
+    "schema_version": "1.0",
+    "split": "regression",
+    "dataset_version": "demo-v1",
+    "cases_sha256": "9c961f0fd7fbb6fb27d3e377b56d6f2b45d9cb386c5a07672663d45b53e1b04e",
+    "seed": 42,
+    "candidate_limit": null,
+    "max_cases": 0,
+    "recipes_sha256": "d83d322e7163e85a0260be17c8891a41bd964211d912c56cbc54e69c2d5009a1"
+  },
+  "summary": {
+    "mode": "fts",
+    "cases": 63,
+    "passed_cases": 45,
+    "pass_rate_case": 0.7142857142857143,
+    "turns": 121,
+    "passed_turns": 101,
+    "failed_turns": 20,
+    "pass_rate_turn": 0.8347107438016529,
+    "failed_assertions": 71,
+    "retrieval_calls": 79,
+    "fts_calls": 68,
+    "vector_calls": 0,
+    "failures_by_stage": {
+      "intent": 5,
+      "output": 29,
+      "evidence": 8,
+      "state": 9,
+      "constraints": 2,
+      "tools": 18
+    },
+    "by_category": {
+      "e2e": {
+        "cases": 13,
+        "passed_cases": 8
+      },
+      "intent": {
+        "cases": 15,
+        "passed_cases": 14
+      },
+      "state": {
+        "cases": 20,
+        "passed_cases": 17
+      },
+      "tools": {
+        "cases": 15,
+        "passed_cases": 6
+      }
+    },
+    "by_priority": {
+      "P0": {
+        "cases": 32,
+        "passed_cases": 21
+      },
+      "P1": {
+        "cases": 31,
+        "passed_cases": 24
+      }
+    }
+  },
+  "failures": [
+    "E02/2/evidence/missing",
+    "E02/2/intent/intent",
+    "E02/2/output/dish_count",
+    "E02/2/output/recipe_ids",
+    "E02/3/intent/intent",
+    "E02/3/output/reply_contains",
+    "E02/3/output/reply_contains_any",
+    "E02/3/state/last_recipe_ids",
+    "E03/2/output/dish_count",
+    "E03/2/output/reply_contains_any",
+    "E03/2/state/taboos",
+    "E04/2/intent/intent",
+    "E04/2/output/dish_count",
+    "E04/2/output/recipe_ids",
+    "E04/2/state/last_recipe_ids",
+    "E05/2/intent/intent",
+    "E05/2/output/reply_contains_any",
+    "E07/2/constraints/must_include",
+    "E07/2/evidence/missing",
+    "E07/2/output/dish_count",
+    "E07/2/output/recipe_ids",
+    "I10/1/constraints/must_include",
+    "I10/1/evidence/missing",
+    "I10/1/output/acceptable_recipe_ids",
+    "I10/1/output/dish_count",
+    "I10/1/state/pantry_equals",
+    "S08/2/state/taboos_equals",
+    "S08/3/evidence/missing",
+    "S08/3/output/dish_count",
+    "S08/3/output/recipe_ids",
+    "S09/2/state/pantry_equals",
+    "S20/3/evidence/missing",
+    "S20/3/intent/intent",
+    "S20/3/output/dish_count",
+    "S20/3/output/recipe_ids",
+    "S20/3/state/last_recipe_ids",
+    "T06/1/evidence/missing",
+    "T06/1/output/dish_count",
+    "T06/1/output/recipe_ids",
+    "T06/1/tools/calls",
+    "T06/1/tools/exception/未处理的 TimeoutError",
+    "T07/1/evidence/missing",
+    "T07/1/output/dish_count",
+    "T07/1/output/recipe_ids",
+    "T07/1/tools/calls",
+    "T07/1/tools/exception/未处理的 ConnectionError",
+    "T08/1/output/reply_contains_any",
+    "T08/1/tools/calls",
+    "T08/1/tools/exception/未处理的 TimeoutError",
+    "T08/1/tools/faults",
+    "T09/1/output/reply_contains_any",
+    "T09/1/tools/calls",
+    "T09/1/tools/exception/未处理的 ConnectionError",
+    "T09/1/tools/faults",
+    "T10/1/output/reply_contains_any",
+    "T10/1/tools/exception/未处理的 KeyError",
+    "T11/1/evidence/recipe_id",
+    "T11/1/output/dish_count",
+    "T11/1/output/reply_contains_any",
+    "T11/1/state/last_recipe_ids",
+    "T11/1/state/used_recipe_ids",
+    "T13/2/output/reply_contains_any",
+    "T13/2/tools/calls",
+    "T13/2/tools/exception/未处理的 TimeoutError",
+    "T13/2/tools/faults",
+    "T14/1/output/reply_contains_any",
+    "T14/1/tools/exception/未处理的 KeyError",
+    "T15/1/output/reply_contains_any",
+    "T15/1/tools/calls",
+    "T15/1/tools/exception/未处理的 TimeoutError",
+    "T15/1/tools/faults"
+  ]
+}

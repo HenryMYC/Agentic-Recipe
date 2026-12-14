@@ -22,20 +22,42 @@ jobs:
         run: python -m pip install '.[test]'
       - name: Compile source and run installed CLI
         run: |
-          python -W error::SyntaxWarning -m compileall -q -f src tests
+          python -W error::SyntaxWarning -m compileall -q -f src tests scripts
           python -m agentic_recipe --demo
+      - name: Validate schemas, case IDs and dataset splits
+        run: recipe-eval --validate
       - name: Replay fixed candidates
-        run: recipe-eval --mode fixed --baseline docs/examples/dialogue-baseline.json --report outputs/fixed.json
+        if: ${{ !cancelled() }}
+        run: >-
+          recipe-eval --suite fixed --baseline docs/examples/dialogue-baseline.json
+          --report outputs/fixed.json --markdown outputs/fixed.md
       - name: Run SQLite FTS5 cases
         if: ${{ !cancelled() }}
-        run: recipe-eval --mode fts --report outputs/fts.json
+        run: recipe-eval --suite fts --report outputs/fts.json --markdown outputs/fts.md
+      - name: Detect new Phase 2 failures against the pinned snapshot
+        if: ${{ !cancelled() }}
+        run: >-
+          recipe-eval --suite phase2 --gate no-regressions
+          --baseline evals/baselines/phase2.json
+          --report outputs/phase2.json --markdown outputs/phase2.md
       - name: Run unit and integration tests
         if: ${{ !cancelled() }}
         run: python -m pytest -q
+      - name: Publish per-suite summaries
+        if: ${{ !cancelled() }}
+        run: |
+          for file in outputs/{fixed,fts,phase2}.md; do
+            if [ -f "$file" ]; then
+              cat "$file" >> "$GITHUB_STEP_SUMMARY"
+              echo >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done
       - name: Save per-turn reports
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
           name: dialogue-reports-${{ matrix.python }}
-          path: outputs/*.json
+          path: |
+            outputs/*.json
+            outputs/*.md
           if-no-files-found: warn

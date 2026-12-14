@@ -3,11 +3,12 @@ from pathlib import Path
 
 import pytest
 
+from agentic_recipe.evals.cases import SUITES
 from agentic_recipe.recipe_agent_v3.eval_agent import compare_cases, evaluate, load_cases, main
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "docs/examples"
-FIXED = load_cases(EXAMPLES / "dialogue-cases.json")
-FTS = load_cases(EXAMPLES / "fts-cases.json")
+FIXED = load_cases(SUITES["fixed"])
+FTS = load_cases(SUITES["fts"])
 
 
 @pytest.mark.parametrize("case", FIXED["cases"], ids=lambda c: c["id"])

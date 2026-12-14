@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import re
-from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence, Set, Tuple
 
 from .food_filter import canonical_food, filter_candidates_by_taboos
 from .llm import LLMConfig, llm_router, llm_select_recipes
@@ -347,17 +347,26 @@ def agent_step(
     *,
     user_text: str,
     llm_cfg: Optional[LLMConfig] = None,
+    on_intent: Callable[[str], None] | None = None,
 ) -> str:
+    # Observe the branch actually taken, even when its tool later raises.
+    def route(intent: str) -> None:
+        if on_intent is not None:
+            on_intent(intent)
+
     llm_cfg = llm_cfg or LLMConfig()
     t = (user_text or "").strip()
     if not t:
+        route("other")
         return "你想做什么？比如：‘牛排、鸡翅能做什么菜’ 或 ‘辣子鸡怎么做’。"
 
     # 0) exit / greet
     if is_exit(t):
+        route("exit")
         return "__EXIT__"
 
     if is_greeting(t):
+        route("greet")
         state.pending_slots = {"taboos", "pantry"}
         state.pending_intent = None
         state.pending_request = None
@@ -376,6 +385,7 @@ def agent_step(
 
     if is_swap(t) or wants_new_from_text(t):
         if state.last_task_intent and state.last_task_request:
+            route("swap")
             return execute_intent(
                 state,
                 store,
@@ -388,11 +398,13 @@ def agent_step(
                 llm_cfg=llm_cfg,
             )
         if not is_menu_request(t) and not is_howto_query(t):
+            route("swap")
             return "请先说想做的菜，或告诉我现有食材。"
 
     if is_howto_query(t) or is_menu_request(t):
         state.clear_pending()
         if is_howto_query(t):
+            route("how_to")
             return execute_intent(
                 state,
                 store,
@@ -404,6 +416,7 @@ def agent_step(
                 wants_new=False,
                 llm_cfg=llm_cfg,
             )
+        route("menu")
         if not state.pantry:
             state.pending_slots = {"pantry"}
             state.pending_intent = "menu"
@@ -432,11 +445,13 @@ def agent_step(
             state.pending_slots.discard("pantry")
 
     if state.pending_slots:
+        route("clarify")
         return _ask_for_slots(state)
     if state.pending_intent and state.pending_request:
         # The pantry cue may already have satisfied the last pending slot above.
         intent, request, wants_new = state.pending_intent, state.pending_request, state.pending_wants_new
         state.clear_pending()
+        route(intent)
         return execute_intent(
             state,
             store,
@@ -450,6 +465,7 @@ def agent_step(
         )
 
     if (taboos or pantry_items) and not _HEALTH_RE.search(t):
+        route("provide_info")
         summary = []
         if pantry_items:
             summary.append(f"已记录食材 {join_cn_list(pantry_items)}")
@@ -458,6 +474,7 @@ def agent_step(
         return "。".join(summary)
 
     if model is None or tokenizer is None:
+        route("other")
         return "可以说“家里有黄瓜，推荐一道菜”，或问“番茄炒蛋怎么做”。"
 
     r = llm_router(
@@ -484,6 +501,7 @@ def agent_step(
 
     # provide_info: record only, do NOT auto-retrieve
     if intent == "provide_info" or looks_like_provide_info(t):
+        route("provide_info")
         if rt:
             return f"已记录忌口：{join_cn_list(rt)}"
         if rp:
@@ -491,6 +509,7 @@ def agent_step(
         return "收到～你想让我：\n1) 根据食材配菜单；还是\n2) 查某道菜怎么做？\n（例如：‘牛排、鸡翅能做什么菜’ / ‘辣子鸡怎么做’）"
 
     # missing pantry gating for menu/health
+    route(intent)
     if intent in {"menu", "health"} and not state.pantry:
         state.pending_slots = {"pantry"}
         state.pending_intent = intent
