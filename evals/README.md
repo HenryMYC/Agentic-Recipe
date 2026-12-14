@@ -19,7 +19,7 @@ recipe-eval --suite dev --report outputs/dev.json --markdown outputs/dev.md
 | --- | --- | --- |
 | [fixed](datasets/regression/dialogue.jsonl) | 12 段对话，固定候选隔离决策 | 每次 CI，全部通过 |
 | [fts](datasets/regression/retrieval.jsonl) | 10 段对话，真实 SQLite FTS5 | 每次 CI，全部通过 |
-| [phase2](datasets/regression/phase2/) | 63 个候选回归场景，含故障注入 | 功能开发前后严格验收，CI 检查新增失败 |
+| [phase2](datasets/regression/phase2/) | 63 个回归场景，含故障注入 | 每次 CI 全部通过，并脱离 SQLite 逐轮复现 |
 | [dev](datasets/dev/tasks.jsonl) | 30 个开发样例，按做法、菜单、多轮各 10 个划分 | 本地诊断和调参，CI 仅检查数据 |
 | [holdout](datasets/holdout/README.md) | 留出集登记和冻结要求 | 独立复核后用于发布实验 |
 | [bad_cases](datasets/bad_cases/README.md) | 失败样本的脱敏、缩减和晋升流程 | 发现问题时 |
@@ -30,7 +30,16 @@ recipe-eval --suite dev --report outputs/dev.json --markdown outputs/dev.md
 
 打开报告，按 `cases[].id` 找到场景。先读 `turns[].expected`，再看 `intent`、`events`、`state` 和 `result`，按 `issues[].stage` 与 `check` 定位失败。`planned_faults` 是本轮预定注入序列，实际消耗情况在 `events[].fault`。用 `--case-id` 可单独回放。
 
-## 对比已知失败
+## 固定逐轮候选
+
+```bash
+recipe-eval --suite phase2 --report outputs/live.json --record-candidates outputs/candidates.json
+recipe-eval --suite phase2 --report outputs/replay.json --replay-candidates outputs/candidates.json
+```
+
+`traces` 按场景 ID 存放脱敏执行记录。`lookup_ids` 只记录显式回查，`events` 只记录搜索。原始报告和录制文件应保存在本地。见[回放口径与限制](../docs/phase2.md)。
+
+## 对比 Phase 1.5 已知失败
 
 ```bash
 recipe-eval --suite phase2 --gate no-regressions --baseline evals/baselines/phase2.json \
