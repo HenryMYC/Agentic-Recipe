@@ -10,6 +10,8 @@ from agentic_recipe.recipe_agent_v3.recipe_agent.rag_store import RAGStore
 class EvaluationSource:
     def __init__(self, store: RAGStore | None, fixtures: list[dict], limit: int | None, faults=()):
         self.store = store
+        self.index_version = store.index_version if store is not None else "fixed-v1"
+        self.lookups: list[int] = []
         self.fixtures = fixtures
         self.limit = limit
         self.expand_queries = store is None or store.expand_queries
@@ -53,6 +55,11 @@ class EvaluationSource:
         event["outcome"] = "unknown_id" if fault == "unknown_id" else ("ok" if hits else "empty")
         return hits
 
+    def lookup(self, ids: list[int]) -> dict[int, dict]:
+        refs = self.references(ids)
+        self.lookups.extend(refs)
+        return refs
+
     def references(self, ids: list[int]) -> dict[int, dict]:
         # Read from the underlying source, never trust injected tool content.
         if self.store is None:
@@ -61,7 +68,4 @@ class EvaluationSource:
                 for c in self.fixtures
                 if c["recipe_id"] in ids
             }
-        return {
-            rid: {"name": r.dish, "ingredients": r.ingredients, "steps": r.steps}
-            for rid, r in self.store.fetch_recipes(ids).items()
-        }
+        return self.store.references(ids)

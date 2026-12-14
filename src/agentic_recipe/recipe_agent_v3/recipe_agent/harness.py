@@ -1,0 +1,179 @@
+"""One turn boundary for the CLI, HTTP, legacy agent and evaluation."""
+
+from __future__ import annotations
+
+from copy import deepcopy
+from dataclasses import dataclass
+from time import perf_counter
+from uuid import uuid4
+
+from .agent import Answer, plan_turn
+from .context import parse_delta
+from .food_filter import candidate_violates_taboos
+from .llm import usage
+from .menu import menu_turn, operation
+from .state import DialogueState
+from .tools import Budget, ToolError, ToolRuntime, validate_menu
+
+
+@dataclass
+class TurnResult:
+    raw: str
+    status: str
+    state_version: int
+    menu: list[dict]
+    evidence: list[dict]
+    warnings: list[str]
+    trace: dict
+
+    def fields(self):
+        return dict(
+            status=self.status,
+            state_version=self.state_version,
+            trace_id=self.trace["trace_id"],
+            menu=self.menu,
+            evidence=self.evidence,
+            warnings=self.warnings,
+        )
+
+
+def _refresh(state, tools, intent, changed):
+    ids = state.last_recipe_ids
+    if not ids:
+        return {}
+    if state.index_version and state.index_version != tools.index_version:
+        state.invalid_recipe_ids = ids.copy()
+        return {}
+    direct = intent in ("replace", "follow_up")
+    if not direct and not changed:
+        return {}
+    # Fail closed if a source lookup itself fails.
+    state.invalid_recipe_ids = ids.copy()
+    refs = tools.lookup(ids) if direct else tools.call("get_recipe", ids=ids)
+    state.invalid_recipe_ids = [
+        rid for rid, r in refs.items() if candidate_violates_taboos(r, state.taboos)[0]
+    ]
+    return refs
+
+
+def _state_diff(before, after):
+    changes = {}
+    for field in ("pantry", "taboos", "used_recipe_ids"):
+        old, new = set(getattr(before, field)), set(getattr(after, field))
+        if old != new:
+            changes[field] = dict(added=len(new - old), removed=len(old - new))
+    for field in ("state_version", "last_recipe_ids", "invalid_recipe_ids", "replacement_pending"):
+        old, new = getattr(before, field), getattr(after, field)
+        if old != new:
+            changes[field] = {"before": old, "after": new}
+    for field in ("pending_slots", "pending_intent", "people"):
+        if getattr(before, field) != getattr(after, field):
+            changes[field] = "changed"
+    return changes
+
+
+def run_turn(
+    state: DialogueState,
+    store,
+    tokenizer=None,
+    model=None,
+    *,
+    user_text: str,
+    llm_cfg=None,
+    on_intent=None,
+    budget=Budget(),
+) -> TurnResult:
+    start = perf_counter()
+    text = user_text.strip()
+    tools = ToolRuntime(store, budget)
+    committed = deepcopy(state)
+    delta = parse_delta(text, state)
+    delta.apply(committed)
+    intent = operation(text)
+    menu, evidence, warnings = [], [], []
+    counters = dict(calls=0, input_tokens=0, output_tokens=0)
+    token = usage.set(counters)
+
+    def route(value):
+        nonlocal intent
+        intent = value
+        if on_intent:
+            on_intent(value)
+
+    try:
+        refs = _refresh(committed, tools, intent, committed.taboos != state.taboos)
+        draft = deepcopy(committed)
+        if intent:
+            route(intent)
+            answer = menu_turn(intent, text, draft, tools, refs)
+        else:
+            answer = plan_turn(
+                draft,
+                tools,
+                tokenizer,
+                model,
+                user_text=text,
+                delta=delta,
+                llm_cfg=llm_cfg,
+                on_intent=route,
+            )
+        if not answer.raw.startswith("{") and draft.taboos != committed.taboos:
+            _refresh(draft, tools, intent, True)
+        menu, evidence = tools.validate(answer.raw, draft, answer.evidence)
+        if menu:
+            if intent in ("replace", "swap") and state.last_recipe_ids:
+                draft.history = (state.history + [state.menu_snapshot()])[-5:]
+            elif intent != "undo":
+                draft.history = []
+            draft.index_version = tools.index_version
+            draft.invalid_recipe_ids = []
+            draft.replacement_pending = False
+            draft.clear_pending()
+        else:
+            if (
+                draft.last_recipe_ids != state.last_recipe_ids
+                or draft.used_recipe_ids != state.used_recipe_ids
+            ):
+                raise ToolError("unexpected_menu_change")
+        committed = draft
+    except (ToolError, RuntimeError) as exc:
+        warnings.append(str(exc) if isinstance(exc, ToolError) else "model_error")
+        answer = Answer("菜谱服务暂时异常，本轮未提交菜单，请稍后重试。", "error")
+        menu, evidence = validate_menu(answer.raw, committed, {}, set(), tools.index_version)
+    finally:
+        usage.reset(token)
+
+    if intent in ("replace", "swap"):
+        found = {
+            rid
+            for event in tools.events
+            if event["tool"] == "search_recipes"
+            for rid in event.get("ids", [])
+        }
+        tools.filtered.extend(
+            {"id": rid, "reason": "already_used"} for rid in sorted(found & state.used_recipe_ids)
+        )
+    if intent in ("replace", "swap") and not menu and state.last_recipe_ids:
+        committed.replacement_pending = True
+    if committed.invalid_recipe_ids:
+        warnings.append("previous_menu_invalid")
+    if intent != "exit":
+        committed.state_version += 1
+    trace = dict(
+        trace_id=uuid4().hex,
+        harness_version="2.0",
+        index_version=tools.index_version,
+        intent=intent,
+        status=answer.status,
+        evidence=evidence,
+        state_diff=_state_diff(state, committed),
+        tools=tools.events,
+        tool_calls=len(tools.events),
+        filtered=tools.filtered,
+        model=counters,
+        warnings=warnings,
+        ms=round((perf_counter() - start) * 1000, 3),
+    )
+    # Publish only after all checks. The HTTP session lock also covers the idempotency cache.
+    state.__dict__.update(vars(committed))
+    return TurnResult(answer.raw, answer.status, state.state_version, menu, evidence, warnings, trace)

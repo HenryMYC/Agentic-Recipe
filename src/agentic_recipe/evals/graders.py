@@ -17,6 +17,8 @@ class Observation:
     events: list[dict] = field(default_factory=list)
     evidence: dict[int, dict] = field(default_factory=dict)
 
+    lookup_ids: set[int] = field(default_factory=set)
+
     @property
     def retrieved(self):
         return {rid for event in self.events for rid in event["ids"]}
@@ -146,8 +148,8 @@ def grade_output(out: dict, obs: Observation):
         for d in dishes:
             rid = d["recipe_id"]
             source = obs.evidence.get(rid)
-            if rid not in obs.retrieved or not source:
-                yield Failure("evidence", "recipe_id", f"#{rid} 不在本轮候选或原始库中")
+            if rid not in (obs.retrieved | obs.lookup_ids) or not source:
+                yield Failure("evidence", "recipe_id", f"#{rid} 缺少本轮搜索或回查记录，或不在原始库中")
             elif any(d[k] != source[k] or not d[k] for k in ("name", "ingredients", "steps")):
                 yield Failure("evidence", "content", f"#{rid} 菜名、配料或步骤与来源不符")
 

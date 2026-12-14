@@ -13,6 +13,7 @@ from agentic_recipe.recipe_agent_v3.recipe_agent.state import DialogueState
 
 from .cases import turn_checks
 from .graders import Failure, Observation, grade
+from .replay import CandidateTape
 from .reporter import summarize
 from .source import EvaluationSource
 
@@ -20,14 +21,23 @@ from .source import EvaluationSource
 def run_turn(turn, state, source, tokenizer, model, cfg):
     expected = turn_checks(turn)
     before = set(state.used_recipe_ids)
+    active_ids = set(state.last_recipe_ids)
+    undo_ids = set(state.history[-1]["last_recipe_ids"]) if state.history else set()
     calls = source.store.calls if source.store is not None else Counter()
     start = calls.copy()
-    intents = []
+    intents, traces = [], []
     errors = []
     raw = ""
     try:
         raw = agent_step(
-            state, source, tokenizer, model, user_text=turn["user"], llm_cfg=cfg, on_intent=intents.append
+            state,
+            source,
+            tokenizer,
+            model,
+            user_text=turn["user"],
+            llm_cfg=cfg,
+            on_intent=intents.append,
+            on_trace=traces.append,
         )
         if not isinstance(raw, str) or not raw.strip():
             errors.append(Failure("output", "empty", "未返回有效的文本或菜谱"))
@@ -54,7 +64,18 @@ def run_turn(turn, state, source, tokenizer, model, cfg):
             refs = source.references(ids)
             if source.faults and set(ids) - refs.keys():
                 errors.append(Failure("evidence", "recipe_id", "故障中返回的 ID 不存在于原始库"))
-    obs = Observation(raw, state.to_json(), before, intents[-1] if intents else None, source.events, refs)
+    # A lookup can justify retaining or restoring an existing dish, never a fresh recommendation.
+    intent = intents[-1] if intents else None
+    allowed = undo_ids if intent == "undo" else active_ids if intent in {"replace", "follow_up"} else set()
+    obs = Observation(
+        raw,
+        state.to_json(),
+        before,
+        intent,
+        source.events,
+        refs,
+        allowed.intersection(source.lookups),
+    )
     errors.extend(grade(expected, obs))
     delta = calls - start
     return {
@@ -66,6 +87,8 @@ def run_turn(turn, state, source, tokenizer, model, cfg):
         "state": obs.state,
         "result": parsed or raw,
         "events": source.events,
+        "lookup_ids": source.lookups,
+        "trace": traces[-1] if traces else None,
         "failures": [e.message for e in errors],
         "issues": [asdict(e) for e in errors],
         "retrieval_calls": len(source.events),
@@ -78,7 +101,7 @@ def evaluate(
     spec: dict,
     *,
     mode: str,
-    store: RAGStore | None = None,
+    store: RAGStore | CandidateTape | None = None,
     tokenizer=None,
     model=None,
     cfg: LLMConfig | None = None,
@@ -95,6 +118,7 @@ def evaluate(
     if mode != spec.get("mode", mode):
         raise ValueError("模式与题单不匹配")
     reports = []
+    traces = {}
     for case in spec["cases"]:
         sessions = {}
         fixtures = [
@@ -107,8 +131,14 @@ def evaluate(
                 sessions[key] = DialogueState.from_json(case.get("init_state", {}))
             if turn.get("restore"):
                 sessions[key] = DialogueState.from_json(sessions[key].to_json())
+            if isinstance(store, CandidateTape):
+                store.begin(case["id"], len(logs) + 1)
             source = EvaluationSource(store, fixtures, limit, turn.get("faults", []))
-            logs.append(run_turn(turn, sessions[key], source, tokenizer, model, cfg))
+            log = run_turn(turn, sessions[key], source, tokenizer, model, cfg)
+            if isinstance(store, CandidateTape):
+                store.end(log)
+            traces.setdefault(case["id"], []).append(log.pop("trace"))
+            logs.append(log)
         reports.append(
             {
                 "id": case["id"],
@@ -119,4 +149,4 @@ def evaluate(
                 "turns": logs,
             }
         )
-    return summarize(reports, mode)
+    return {**summarize(reports, mode), "traces": traces}

@@ -20,6 +20,7 @@ from agentic_recipe.recipe_agent_v3.recipe_agent.runtime import (
 )
 
 from .cases import ROOT, SUITES, check_catalog, digest, load_cases
+from .replay import CandidateTape
 from .reporter import compare_cases, diff_snapshot, markdown, save, snapshot
 from .runner import evaluate
 
@@ -31,6 +32,9 @@ def parse_args(argv):
     group.add_argument("--suite", choices=sorted(SUITES))
     group.add_argument("--cases", type=Path, help="JSON、JSONL 或同一模式的一组 JSONL 所在目录")
     group.add_argument("--validate", action="store_true", help="校验全部 v1 题单和数据划分")
+    replay = parser.add_mutually_exclusive_group()
+    replay.add_argument("--record-candidates", type=Path, help="录制示例库逐轮候选和判定")
+    replay.add_argument("--replay-candidates", type=Path, help="用固定候选核对逐轮决策，不打开 SQLite")
     parser.add_argument("--report", type=Path, default=Path("agent_eval_report.json"))
     parser.add_argument("--markdown", type=Path, help="另外输出简短的 Markdown 摘要")
     parser.add_argument("--snapshot", type=Path, help="另外保存逐轮失败断言快照")
@@ -56,8 +60,12 @@ def run(parser, args):
         raise ValueError("完整模式需要为自己的库提供 --cases")
     suite = "custom" if args.cases else args.suite or requested or "fixed"
     path = args.cases or SUITES[suite]
-    destinations = [p.resolve() for p in (args.report, args.markdown, args.snapshot) if p]
+    destinations = [
+        p.resolve() for p in (args.report, args.markdown, args.snapshot, args.record_candidates) if p
+    ]
     protected = {path.resolve(), args.baseline.resolve() if args.baseline else None}
+    if args.replay_candidates:
+        protected.add(args.replay_candidates.resolve())
     if len(set(destinations)) != len(destinations) or any(
         p in protected or ROOT.resolve() in p.parents or (path.is_dir() and path.resolve() in p.parents)
         for p in destinations
@@ -95,11 +103,20 @@ def run(parser, args):
     cfg = LLMConfig(router_max_new_tokens=256, selector_max_new_tokens=256)
     if args.deterministic:
         cfg.router_do_sample = cfg.selector_do_sample = False
-    context = nullcontext((None, None, None)) if mode == "fixed" else runtime(mode, args)
+    if (args.record_candidates or args.replay_candidates) and mode != "fts":
+        raise ValueError("录制与逐轮回放仅支持示例库 FTS 模式")
+    offline = mode == "fixed" or args.replay_candidates
+    context = nullcontext((None, None, None)) if offline else runtime(mode, args)
     with context as (store, tokenizer, model):
+        if args.record_candidates or args.replay_candidates:
+            store = CandidateTape(config, store=store, path=args.replay_candidates)
         report = evaluate(
             spec, mode=mode, store=store, tokenizer=tokenizer, model=model, cfg=cfg, limit=args.k
         )
+        if isinstance(store, CandidateTape):
+            store.finish(args.record_candidates)
+            if args.replay_candidates:
+                config = {**config, "candidate_source": "replay"}
     report["config"] = config
     if args.baseline:
         previous = json.loads(args.baseline.read_text(encoding="utf-8"))

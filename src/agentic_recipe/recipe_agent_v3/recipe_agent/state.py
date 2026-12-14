@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from typing import Any, Dict, List, Optional, Set
 
 from .utils import dedup_keep_order
@@ -19,10 +20,17 @@ class DialogueState:
     pantry: List[str] = field(default_factory=list)
     taboos: List[str] = field(default_factory=list)
 
+    people: int | None = None
+    state_version: int = 0
+    index_version: str | None = None
+    invalid_recipe_ids: List[int] = field(default_factory=list)
+    history: list[dict] = field(default_factory=list)
+    replacement_pending: bool = False
+
     # pending slot collection
-    pending_slots: Set[str] = field(default_factory=set)        # {"pantry","taboos"}
-    pending_intent: Optional[str] = None                        # "menu"/"how_to"/"health"/"rag_qa"
-    pending_request: Optional[str] = None                       # original request to resume
+    pending_slots: Set[str] = field(default_factory=set)  # {"pantry","taboos"}
+    pending_intent: Optional[str] = None  # "menu"/"how_to"/"health"/"rag_qa"
+    pending_request: Optional[str] = None  # original request to resume
     pending_wants_new: bool = False
 
     # last executed task (for resuming on provide_info)
@@ -33,6 +41,15 @@ class DialogueState:
 
     # avoid duplicates
     used_recipe_ids: Set[int] = field(default_factory=set)
+
+    def menu_snapshot(self) -> dict:
+        return {
+            "last_recipe_ids": self.last_recipe_ids.copy(),
+            "last_task_intent": self.last_task_intent,
+            "last_task_request": self.last_task_request,
+            "last_dish_query": self.last_dish_query,
+            "index_version": self.index_version,
+        }
 
     def clear_pending(self) -> None:
         self.pending_slots.clear()
@@ -56,6 +73,12 @@ class DialogueState:
     @classmethod
     def from_json(cls, d: Dict[str, Any]) -> "DialogueState":
         st = cls()
+        st.state_version = int(d.get("state_version", 0))
+        st.people = d.get("people")
+        st.index_version = d.get("index_version")
+        st.invalid_recipe_ids = list(d.get("invalid_recipe_ids") or [])
+        st.history = list(d.get("history") or [])[-5:]
+        st.replacement_pending = bool(d.get("replacement_pending"))
         st.pantry = list(d.get("pantry") or [])
         st.taboos = list(d.get("taboos") or [])
         st.pending_slots = set(d.get("pending_slots") or [])
@@ -70,7 +93,9 @@ class DialogueState:
         return st
 
     def save(self, path: Path) -> None:
-        path.write_text(json.dumps(self.to_json(), ensure_ascii=False, indent=2), encoding="utf-8")
+        with NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, delete=False) as out:
+            json.dump(self.to_json(), out, ensure_ascii=False, indent=2)
+        Path(out.name).replace(path)
 
     @classmethod
     def load(cls, path: Path) -> "DialogueState":
