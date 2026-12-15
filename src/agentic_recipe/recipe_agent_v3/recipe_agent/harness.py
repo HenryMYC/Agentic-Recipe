@@ -11,6 +11,7 @@ from .agent import Answer, plan_turn
 from .context import parse_delta
 from .food_filter import candidate_violates_taboos
 from .llm import usage
+from .memory import MemoryTurn
 from .menu import menu_turn, resume_operation
 from .state import DialogueState
 from .tools import Budget, ToolError, ToolRuntime, validate_menu
@@ -30,6 +31,7 @@ class TurnResult:
         return dict(
             status=self.status,
             state_version=self.state_version,
+            memory_version=self.trace["memory"]["version"],
             trace_id=self.trace["trace_id"],
             menu=self.menu,
             evidence=self.evidence,
@@ -51,7 +53,7 @@ def _refresh(state, tools, intent, changed):
     state.invalid_recipe_ids = ids.copy()
     refs = tools.lookup(ids) if direct else tools.call("get_recipe", ids=ids)
     state.invalid_recipe_ids = [
-        rid for rid, r in refs.items() if candidate_violates_taboos(r, state.taboos)[0]
+        rid for rid, r in refs.items() if candidate_violates_taboos(r, state.taboos, state.exceptions)[0]
     ]
     return refs
 
@@ -82,14 +84,19 @@ def run_turn(
     llm_cfg=None,
     on_intent=None,
     budget=Budget(),
+    user_memory=None,
+    day=None,
 ) -> TurnResult:
     start = perf_counter()
     text = user_text.strip()
     tools = ToolRuntime(store, budget)
     committed = deepcopy(state)
+    memory = MemoryTurn(committed, user_memory, day, tools.index_version)
     intent, request, content = resume_operation(committed, text, tools.index_version)
-    delta = parse_delta(content, state)
+    memory.apply(committed, content, intent)
+    delta = parse_delta(content, state, memory.restrictions)
     delta.apply(committed)
+    tools.memory = memory
     menu, evidence, warnings = [], [], []
     counters = dict(calls=0, input_tokens=0, output_tokens=0)
     token = usage.set(counters)
@@ -101,9 +108,17 @@ def run_turn(
             on_intent(value)
 
     try:
-        refs = _refresh(committed, tools, intent, committed.taboos != state.taboos)
+        refs = _refresh(
+            committed,
+            tools,
+            intent,
+            committed.taboos != state.taboos or committed.exceptions != state.exceptions,
+        )
         draft = deepcopy(committed)
-        if intent:
+        if memory.reply:
+            route("clarify" if memory.status == "clarify" else "provide_info")
+            answer = Answer(memory.reply, memory.status)
+        elif intent:
             route(intent)
             answer = menu_turn(intent, request, draft, tools, refs)
         else:
@@ -126,6 +141,7 @@ def run_turn(
             elif intent != "undo":
                 draft.history = []
             draft.index_version = tools.index_version
+            draft.menu_date = memory.target
             draft.invalid_recipe_ids = []
             draft.replacement_pending = False
             draft.clear_pending()
@@ -136,6 +152,7 @@ def run_turn(
                 or draft.used_recipe_ids != state.used_recipe_ids
             ):
                 raise ToolError("unexpected_menu_change")
+        draft.pending_date = memory.target if draft.pending_intent else None
         committed = draft
     except (ToolError, RuntimeError) as exc:
         warnings.append(str(exc) if isinstance(exc, ToolError) else "model_error")
@@ -160,9 +177,11 @@ def run_turn(
         warnings.append("previous_menu_invalid")
     if intent != "exit":
         committed.state_version += 1
+    memory_trace = memory.publish(committed)
     trace = dict(
         trace_id=uuid4().hex,
-        harness_version="2.0",
+        harness_version="2.5",
+        memory=memory_trace,
         index_version=tools.index_version,
         intent=intent,
         status=answer.status,

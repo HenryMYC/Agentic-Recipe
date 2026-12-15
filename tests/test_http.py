@@ -1,4 +1,7 @@
 import asyncio
+from contextlib import asynccontextmanager
+from datetime import date
+import secrets
 import json
 
 from httpx import ASGITransport, AsyncClient
@@ -19,6 +22,8 @@ def anyio_backend():
 @pytest.fixture
 async def client(monkeypatch):
     monkeypatch.setenv("RECIPE_MODE", "fts")
+    monkeypatch.delenv("RECIPE_MEMORY_DB", raising=False)
+    monkeypatch.delenv("RECIPE_USER_TOKENS", raising=False)
     app = create_app()
     async with app.router.lifespan_context(app):
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as http:
@@ -106,3 +111,91 @@ async def test_confirm_replacement_is_idempotent_and_bound_to_session(client):
     assert len(first["menu"]) == 2
     assert first == await chat(client, "a", "好的，一起换吧", **request)
     assert (await chat(client, "a", "第二道第几步放盐？"))["state_version"] == 4
+
+
+@asynccontextmanager
+async def personal_client():
+    app = create_app()
+    async with app.router.lifespan_context(app):
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as http:
+            yield http
+
+
+@pytest.fixture
+def accounts(monkeypatch, tmp_path):
+    tokens = {name: secrets.token_hex(24) for name in ("a", "b")}
+    monkeypatch.setenv("RECIPE_MODE", "fts")
+    monkeypatch.setenv("RECIPE_MEMORY_DB", str(tmp_path / "memory.db"))
+    monkeypatch.setenv("RECIPE_USER_TOKENS", json.dumps(tokens))
+    return {k: {"Authorization": f"Bearer {v}"} for k, v in tokens.items()}
+
+
+async def test_identity_is_server_bound_across_restart_and_reset(accounts):
+    req = dict(session_id="shared", text="我不吃葱", request_id="same")
+    async with personal_client() as http:
+        assert (await http.post("/chat", json=req)).status_code == 401
+        assert (
+            await http.post("/reset", json=req, headers={"Authorization": "Bearer unknown"})
+        ).status_code == 401
+        r = await http.post("/chat", json=req, headers=accounts["a"])
+        assert r.json()["memory_version"] == 1
+        s = await http.post(
+            "/chat", json={**req, "user_id": "a", "text": "番茄炒蛋怎么做"}, headers=accounts["b"]
+        )
+        assert s.json()["menu"][0]["recipe_id"] == 105
+        assert s.json()["trace_id"] != r.json()["trace_id"]
+        assert (await http.post("/reset", json=req, headers=accounts["b"])).json()["ok"]
+        assert (await http.post("/chat", json=req, headers=accounts["a"])).json() == r.json()
+        assert (await http.post("/reset", json=req, headers=accounts["a"])).json()["ok"]
+    async with personal_client() as http:
+        r = await http.post("/chat", json={**req, "text": "番茄炒蛋怎么做"}, headers=accounts["a"])
+        assert r.json()["state_version"] == 1 and r.json()["menu"][0]["recipe_id"] == 106
+
+
+async def test_cached_response_cannot_undo_new_restrictions_or_revive_erased_profile(accounts):
+    async with personal_client() as http:
+        http.headers.update(accounts["a"])
+        req = dict(session_id="one", text="花生拌黄瓜怎么做", request_id="first")
+        assert (await http.post("/chat", json=req)).json()["menu"]
+        await chat(http, "two", "我对花生过敏")
+        assert (await http.post("/chat", json=req)).status_code == 409
+        assert (await chat(http, "one", "花生拌黄瓜怎么做"))["status"] == "no_solution"
+        recall = dict(session_id="one", text="/memory", request_id="view")
+        assert "花生" in (await http.post("/chat", json=recall)).json()["raw"]
+        await chat(http, "two", "/forget")
+        await chat(http, "two", "确认清空个人记忆")
+        assert (await http.post("/chat", json=recall)).status_code == 409
+        assert "花生" not in (await chat(http, "one", "/memory"))["raw"]
+
+
+async def test_replay_expires_at_day_boundary(accounts, monkeypatch):
+    from agentic_recipe.recipe_agent_v3.recipe_agent import api
+
+    async with personal_client() as http:
+        http.headers.update(accounts["a"])
+        monkeypatch.setattr(api, "local_day", lambda: date(2026, 12, 31))
+        await chat(http, "one", "不吃葱")
+        await chat(http, "one", "今天可以吃葱")
+        req = dict(session_id="one", text="番茄炒蛋怎么做", request_id="ask")
+        assert (await http.post("/chat", json=req)).json()["menu"][0]["recipe_id"] == 105
+        monkeypatch.setattr(api, "local_day", lambda: date(2027, 1, 1))
+        assert (await http.post("/chat", json=req)).status_code == 409
+        assert (await chat(http, "one", req["text"]))["menu"][0]["recipe_id"] == 106
+
+
+async def test_duplicate_feedback_only_updates_profile_once(accounts):
+    async with personal_client() as http:
+        http.headers.update(accounts["a"])
+        await chat(http, "one", "番茄炒蛋怎么做")
+        replies = await asyncio.gather(
+            *(chat(http, "one", "喜欢这道菜", request_id="feedback") for _ in range(8))
+        )
+        assert all(r == replies[0] for r in replies)
+        assert "反馈 1 条" in (await chat(http, "two", "/memory"))["raw"]
+
+
+async def test_memory_mode_rejects_misconfiguration(accounts, monkeypatch):
+    monkeypatch.delenv("RECIPE_USER_TOKENS")
+    with pytest.raises(ValueError, match="令牌"):
+        async with personal_client():
+            pytest.fail("personal database requires a token mapping")

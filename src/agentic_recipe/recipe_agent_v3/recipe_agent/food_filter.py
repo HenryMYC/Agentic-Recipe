@@ -25,15 +25,48 @@ TABOO_SYNONYMS: Dict[str, List[str]] = {
     "番茄": ["番茄", "西红柿"],
     "土豆": ["土豆", "马铃薯"],
     "猪肉": [
-        "猪肉", "五花肉", "里脊", "梅花肉", "猪排", "猪蹄", "猪肝", "猪腰", "猪肚", "猪血",
-        "培根", "火腿", "腊肠", "香肠", "猪肉末", "肉馅", "肉末", "叉烧",
+        "猪肉",
+        "五花肉",
+        "里脊",
+        "梅花肉",
+        "猪排",
+        "猪蹄",
+        "猪肝",
+        "猪腰",
+        "猪肚",
+        "猪血",
+        "培根",
+        "火腿",
+        "腊肠",
+        "香肠",
+        "猪肉末",
+        "肉馅",
+        "肉末",
+        "叉烧",
         "排骨",  # ambiguous but safer
     ],
     "牛肉": ["牛肉", "牛腩", "牛里脊", "肥牛", "牛排", "牛腱", "牛筋"],
     "羊肉": ["羊肉", "羊排", "羊腿", "羊蝎子", "羊腩"],
     "海鲜": [
-        "海鲜", "虾", "虾仁", "蟹", "鱼", "贝", "鱿鱼", "章鱼", "海参", "蛤蜊",
-        "扇贝", "生蚝", "鲍鱼", "带鱼", "黄花鱼", "三文鱼", "金枪鱼", "鳕鱼", "鱼籽"
+        "海鲜",
+        "虾",
+        "虾仁",
+        "蟹",
+        "鱼",
+        "贝",
+        "鱿鱼",
+        "章鱼",
+        "海参",
+        "蛤蜊",
+        "扇贝",
+        "生蚝",
+        "鲍鱼",
+        "带鱼",
+        "黄花鱼",
+        "三文鱼",
+        "金枪鱼",
+        "鳕鱼",
+        "鱼籽",
     ],
     "花生": ["花生", "花生酱"],
     "乳制品": ["牛奶", "奶油", "黄油", "芝士", "奶酪", "酸奶", "乳酪", "炼乳"],
@@ -75,7 +108,9 @@ def text_hits_keywords(text: str, keywords: Sequence[str]) -> List[str]:
     return hits
 
 
-def candidate_violates_taboos(candidate: dict, taboos: Sequence[str]) -> Tuple[bool, List[str]]:
+def candidate_violates_taboos(
+    candidate: dict, taboos: Sequence[str], exceptions=None
+) -> Tuple[bool, List[str]]:
     """
     Check a retrieved candidate dict (with 'ingredients' and 'steps') against taboos.
     Returns (violates, hits).
@@ -83,7 +118,11 @@ def candidate_violates_taboos(candidate: dict, taboos: Sequence[str]) -> Tuple[b
     if not taboos:
         return (False, [])
 
-    keywords = expand_taboos(taboos)
+    keywords = []
+    for taboo in taboos:
+        # Exceptions only narrow one category. An independent restriction still applies.
+        allowed = (exceptions or {}).get(canonical_food(taboo), [])
+        keywords.extend(k for k in expand_taboos([taboo]) if not any(x in k for x in allowed))
     ing_text = " ".join(candidate.get("ingredients") or [])
     step_text = " ".join(candidate.get("steps") or [])
     all_text = " ".join([candidate.get("name") or "", candidate.get("dish") or "", ing_text, step_text])
@@ -92,7 +131,9 @@ def candidate_violates_taboos(candidate: dict, taboos: Sequence[str]) -> Tuple[b
     return (len(hits) > 0, hits)
 
 
-def filter_candidates_by_taboos(cands: List[dict], taboos: Sequence[str]) -> Tuple[List[dict], List[Tuple[int, List[str]]]]:
+def filter_candidates_by_taboos(
+    cands: List[dict], taboos: Sequence[str], exceptions=None
+) -> Tuple[List[dict], List[Tuple[int, List[str]]]]:
     """
     Filter out candidates that violate taboos.
     Returns (kept, removed_info) where removed_info is list of (recipe_id, hits).
@@ -100,7 +141,7 @@ def filter_candidates_by_taboos(cands: List[dict], taboos: Sequence[str]) -> Tup
     kept: List[dict] = []
     removed: List[Tuple[int, List[str]]] = []
     for c in cands:
-        violates, hits = candidate_violates_taboos(c, taboos)
+        violates, hits = candidate_violates_taboos(c, taboos, exceptions)
         if violates:
             removed.append((int(c.get("recipe_id", -1)), hits))
             continue

@@ -155,7 +155,7 @@ def pick_diverse_menu(
     for item in pantry:
         # candidates that best match this item
         pool = [x for x in scored if x[1] == item and x[2] > 0]
-        pool.sort(key=lambda x: (x[2], x[3]), reverse=True)
+        pool.sort(key=lambda x: (x[0].get("personal", (0, 0)), x[2], x[3]), reverse=True)
         for c, anchor, hit, sc in pool:
             rid = int(c.get("recipe_id", -1))
             if rid in used_recipe:
@@ -170,7 +170,9 @@ def pick_diverse_menu(
     used_anchors = {a for _, a in selected}
     rest = [x for x in scored if int(x[0].get("recipe_id", -1)) not in used_recipe]
     # prefer: anchor not used, higher hit, higher score
-    rest.sort(key=lambda x: ((x[1] not in used_anchors), x[2], x[3]), reverse=True)
+    rest.sort(
+        key=lambda x: ((x[1] not in used_anchors), x[0].get("personal", (0, 0)), x[2], x[3]), reverse=True
+    )
     for c, anchor, hit, sc in rest:
         rid = int(c.get("recipe_id", -1))
         if rid in used_recipe:
@@ -338,13 +340,9 @@ def plan_turn(
             llm_cfg=llm_cfg,
         )
 
-    if (
-        taboos or pantry_items or delta.consumed or delta.allowed or delta.people
-    ) and not _HEALTH_RE.search(t):
+    if (taboos or pantry_items or delta.consumed or delta.people) and not _HEALTH_RE.search(t):
         route("provide_info")
         summary = []
-        if delta.allowed:
-            summary.append(f"已取消忌口 {join_cn_list(delta.allowed)}")
         if delta.consumed:
             summary.append(f"已移除食材 {join_cn_list(delta.consumed)}")
         if delta.people:
@@ -378,6 +376,9 @@ def plan_turn(
         state.update_pantry(rp)
     if rt:
         state.update_taboos(rt)
+        state.meal_facts.extend(
+            {"entity": x, "category": "avoid", "scope": "meal", "source": "router"} for x in rt
+        )
 
     wants_new = bool(r.get("wants_new", False))
 
@@ -421,9 +422,11 @@ def plan_turn(
 # =============================================================================
 
 
-def eligible_candidates(store, cands: List[dict], taboos: List[str]):
+def eligible_candidates(store, cands: List[dict], state: DialogueState):
     # Two versions of one dish may disagree about an excluded ingredient.
-    kept, removed = filter_candidates_by_taboos(cands, taboos)
+    kept, removed = filter_candidates_by_taboos(cands, state.taboos, state.exceptions)
+    if store.memory:
+        kept = store.memory.rank(kept)
     store.filtered.extend({"id": rid, "reason": "taboo"} for rid, _ in removed)
     by_dish = {}
     for candidate in kept:
@@ -476,7 +479,7 @@ def execute_intent(
         views = ["how_to", "keyword"]
         logger.info("[how_to] retrieve views=%s k=%s", views, 12)
         cands = retrieve_multi(store, queries=queries, views=views, k=12, exclude_recipe_ids=exclude)
-        cands, removed = eligible_candidates(store, cands, state.taboos)
+        cands, removed = eligible_candidates(store, cands, state)
         logger.info("[how_to] retrieved=%s removed_by_taboos=%s", len(cands), len(removed))
 
         if not cands:
@@ -513,7 +516,7 @@ def execute_intent(
 
         logger.info("[menu] retrieve views=%s k=%s", views, k)
         cands = retrieve_multi(store, queries=queries, views=views, k=k, exclude_recipe_ids=exclude)
-        cands, removed = eligible_candidates(store, cands, state.taboos)
+        cands, removed = eligible_candidates(store, cands, state)
         logger.info("[menu] retrieved=%s removed_by_taboos=%s", len(cands), len(removed))
 
         if not cands:
@@ -562,7 +565,7 @@ def execute_intent(
         k = 24
         logger.info("[health] retrieve views=%s k=%s", views, k)
         cands = retrieve_multi(store, queries=queries, views=views, k=k, exclude_recipe_ids=exclude)
-        cands, removed = eligible_candidates(store, cands, state.taboos)
+        cands, removed = eligible_candidates(store, cands, state)
         logger.info("[health] retrieved=%s removed_by_taboos=%s", len(cands), len(removed))
 
         if not cands:
@@ -638,12 +641,32 @@ def execute_intent(
     return Answer("你想让我做什么？比如：‘牛排、鸡翅能做什么菜’ / ‘辣子鸡怎么做’ / ‘减脂晚餐’。", "clarify")
 
 
-def agent_step(state, store, tokenizer, model, *, user_text, llm_cfg=None, on_intent=None, on_trace=None):
+def agent_step(
+    state,
+    store,
+    tokenizer,
+    model,
+    *,
+    user_text,
+    llm_cfg=None,
+    on_intent=None,
+    on_trace=None,
+    user_memory=None,
+    day=None,
+):
     """Backwards-compatible string interface for legacy scripts and evaluators."""
     from .harness import run_turn
 
     result = run_turn(
-        state, store, tokenizer, model, user_text=user_text, llm_cfg=llm_cfg, on_intent=on_intent
+        state,
+        store,
+        tokenizer,
+        model,
+        user_text=user_text,
+        llm_cfg=llm_cfg,
+        on_intent=on_intent,
+        user_memory=user_memory,
+        day=day,
     )
     if on_trace:
         on_trace(result.trace)

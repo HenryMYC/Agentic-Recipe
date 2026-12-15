@@ -4,19 +4,22 @@ from __future__ import annotations
 
 from argparse import Namespace
 from collections import OrderedDict
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, closing, nullcontext
 from dataclasses import dataclass, field
 import json
+import secrets
 import logging
 import os
 from pathlib import Path
 from threading import Lock
 from uuid import uuid4
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Header
 from pydantic import BaseModel, Field
 
 from .harness import run_turn
+from .memory import local_day
+from .memory_store import MemoryStore, ProfileConflict
 from .renderer import render
 from .runtime import runtime
 from .state import DialogueState
@@ -38,6 +41,7 @@ class ChatResponse(BaseModel):
     rendered: str | None = None
     trace_id: str
     state_version: int
+    memory_version: int
     status: str
     menu: list[dict]
     evidence: list[dict]
@@ -159,13 +163,34 @@ def _runtime_config():
 
 
 def create_app() -> FastAPI:
-    sessions: dict[str, Session] = {}
+    sessions: dict[tuple[str, str], Session] = {}
     lock = Lock()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         mode, args = _runtime_config()
-        with runtime(mode, args) as resources:
+        path = os.getenv("RECIPE_MEMORY_DB")
+        tokens = json.loads(os.getenv("RECIPE_USER_TOKENS", "{}"))
+        if (
+            not isinstance(tokens, dict)
+            or bool(path) != bool(tokens)
+            or any(
+                not key.strip()
+                or key != key.strip()
+                or len(key) > 128
+                or not isinstance(val, str)
+                or not val.isascii()
+                or len(val) < 24
+                or any(c.isspace() for c in val)
+                for key, val in tokens.items()
+            )
+            or len(set(tokens.values())) != len(tokens)
+        ):
+            raise ValueError("个人模式需要同时配置记忆库和每人独立的访问令牌")
+        db = closing(MemoryStore(path)) if path else nullcontext()
+        with db as profiles, runtime(mode, args) as resources:
+            app.state.profiles = profiles
+            app.state.tokens = tokens
             app.state.resources = resources
             app.state.mode = mode
             try:
@@ -175,6 +200,15 @@ def create_app() -> FastAPI:
                 app.state.resources = None
 
     app = FastAPI(title="Recipe RAG Agent API", version="0.2.0", lifespan=lifespan)
+
+    def identity(auth):
+        if app.state.profiles is None:
+            return None
+        if auth and auth.startswith("Bearer ") and auth.isascii():
+            for name, token in app.state.tokens.items():
+                if secrets.compare_digest(auth[7:], token):
+                    return app.state.profiles.user(name)
+        raise HTTPException(401, "Valid bearer token required")
 
     @app.get("/health")
     def health():
@@ -188,42 +222,63 @@ def create_app() -> FastAPI:
             )
 
     @app.post("/reset")
-    def reset(req: ResetRequest):
+    def reset(req: ResetRequest, authorization: str | None = Header(None)):
+        user = identity(authorization)
         with lock:
-            if sessions.pop(req.session_id, None) is not None:
+            if sessions.pop((user.owner if user else "anonymous", req.session_id), None) is not None:
                 return {"ok": True}
             return {"ok": False, "error": "unknown_session"}
 
     @app.post("/chat", response_model=ChatResponse)
-    def chat(req: ChatRequest):
+    def chat(req: ChatRequest, authorization: str | None = Header(None)):
+        user = identity(authorization)
         text = req.text.strip()
         if not text:
             raise HTTPException(400, "Empty text")
         sid = req.session_id or str(uuid4())
+        owner_key = (user.owner if user else "anonymous", sid)
         key = req.request_id
         payload = (text, req.render, req.expected_version)
         with lock:
-            session = sessions.get(sid) or Session()
+            session = sessions.get(owner_key) or Session()
             if key and key in session.responses:
-                previous, response = session.responses[key]
+                previous, response, date, restrictions = session.responses[key]
                 if previous != payload:
                     raise HTTPException(409, "request_id reused with a different payload")
+                if (
+                    date != local_day()
+                    or session.state.memory_version != response.memory_version
+                    or restrictions != (session.state.taboos, session.state.exceptions)
+                    or (user and user.read().version != response.memory_version)
+                ):
+                    raise HTTPException(409, "profile changed since original response")
                 return response
             if req.expected_version is not None and req.expected_version != session.state.state_version:
                 raise HTTPException(409, "stale state_version")
-            result = run_turn(session.state, *app.state.resources, user_text=text)
+            day = local_day()
+            try:
+                result = run_turn(
+                    session.state, *app.state.resources, user_text=text, user_memory=user, day=day
+                )
+            except ProfileConflict as exc:
+                raise HTTPException(409, "profile changed during request") from exc
             logger.info("recipe_trace %s", json.dumps(result.trace))
             raw = result.raw
             if raw == "__EXIT__":
-                sessions.pop(sid, None)
+                sessions.pop(owner_key, None)
                 raw = "已退出当前会话。"
             else:
-                sessions[sid] = session
+                sessions[owner_key] = session
             response = ChatResponse(
                 session_id=sid, raw=raw, rendered=render(raw) if req.render else None, **result.fields()
             )
             if key:
-                session.responses[key] = payload, response
+                session.responses[key] = (
+                    payload,
+                    response,
+                    day,
+                    (session.state.taboos, session.state.exceptions),
+                )
                 if len(session.responses) > 64:
                     session.responses.popitem(last=False)
             return response

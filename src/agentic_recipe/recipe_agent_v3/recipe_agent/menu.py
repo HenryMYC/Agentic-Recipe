@@ -78,7 +78,7 @@ def _conflict(state, ids, refs, skip=None):
     for pos, rid in enumerate(ids, 1):
         if pos - 1 == skip:
             continue
-        violates, hits = candidate_violates_taboos(refs[rid], state.taboos)
+        violates, hits = candidate_violates_taboos(refs[rid], state.taboos, state.exceptions)
         if violates:
             return Answer(
                 f"第{'一二三四'[pos - 1]}道{refs[rid]['name']}含有{'、'.join(hits)}，与忌口冲突。需要一起替换吗？",
@@ -117,7 +117,7 @@ def replace(text, state, tools, refs):
         exclude_recipe_ids=state.used_recipe_ids,
         dedupe_dish=False,
     )
-    candidates, _ = eligible_candidates(tools, candidates, state.taboos)
+    candidates, _ = eligible_candidates(tools, candidates, state)
     names = {r["name"] for r in refs.values()}
     choices = [c for c in candidates if c["dish"] not in names]
     selected = {}
@@ -138,7 +138,7 @@ def replace(text, state, tools, refs):
                 exclude_recipe_ids=state.used_recipe_ids,
                 dedupe_dish=False,
             )
-            available, _ = eligible_candidates(tools, prior, state.taboos)
+            available, _ = eligible_candidates(tools, prior, state)
             choices = [c for c in available if c["dish"] not in names | {chosen["dish"]}]
     picked = pick_diverse_menu(choices, state.pantry, n=len(positions))
     if len(picked) != len(positions):
@@ -206,7 +206,7 @@ def menu_turn(intent: str, text: str, state: DialogueState, tools: ToolRuntime, 
         if conflict := _conflict(state, ids, previous):
             return Answer(conflict.raw.split("。")[0] + "。无法撤销，请重新选菜。", "clarify")
         for key in state.menu_snapshot():
-            setattr(state, key, snapshot[key])
+            setattr(state, key, snapshot.get(key))
         state.history.pop()
         return _as_menu(ids, previous, "恢复上次菜单")
     if not refs:

@@ -82,7 +82,7 @@ def validate_menu(raw, state, refs, eligible_ids, index_version, citations=()):
                 or rid not in eligible_ids
                 or rid not in state.last_recipe_ids
                 or citation["index_version"] != index_version
-                or candidate_violates_taboos(ref, state.taboos)[0]
+                or candidate_violates_taboos(ref, state.taboos, state.exceptions)[0]
             ):
                 raise ToolError("invalid_citation")
             for step in citation["step_ids"]:
@@ -115,7 +115,7 @@ def validate_menu(raw, state, refs, eligible_ids, index_version, citations=()):
             or dish["steps"] not in (ref["steps"][:6], ref["steps"][:8])
         ):
             raise ToolError("source_mismatch")
-        if candidate_violates_taboos(ref, state.taboos)[0]:
+        if candidate_violates_taboos(ref, state.taboos, state.exceptions)[0]:
             raise ToolError("taboo")
         seen_ids.add(rid)
         seen_names.add(dish["name"])
@@ -142,6 +142,7 @@ class ToolRuntime:
         self.index_version = source.index_version
         self.expand_queries = source.expand_queries
         self.budget = budget
+        self.memory = None
         self.events = []
         self.eligible_ids = set()
         self.filtered = []

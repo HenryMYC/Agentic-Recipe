@@ -37,6 +37,16 @@ class DialogueState:
     replacement_pending: bool = False
     pending_menu: PendingMenu | None = None
 
+    # The database profile is reloaded every turn. Only anonymous sessions keep a local copy.
+    memory_owner: str | None = None
+    memory_version: int = 0
+    pending_date: str | None = None
+    menu_date: str | None = None
+    anonymous_profile: str | None = None
+    meal_facts: list[dict] = field(default_factory=list)
+    pending_memory: dict | None = None
+    exceptions: dict[str, list[str]] = field(default_factory=dict)
+
     # pending slot collection
     pending_slots: Set[str] = field(default_factory=set)  # {"pantry","taboos"}
     pending_intent: Optional[str] = None  # "menu"/"how_to"/"health"/"rag_qa"
@@ -59,10 +69,12 @@ class DialogueState:
             "last_task_request": self.last_task_request,
             "last_dish_query": self.last_dish_query,
             "index_version": self.index_version,
+            "menu_date": self.menu_date,
         }
 
     def clear_pending(self) -> None:
         self.pending_slots.clear()
+        self.pending_date = None
         self.pending_intent = None
         self.pending_request = None
         self.pending_wants_new = False
@@ -85,6 +97,14 @@ class DialogueState:
         st = cls()
         st.state_version = int(d.get("state_version", 0))
         st.people = d.get("people")
+        st.menu_date = d.get("menu_date")
+        st.pending_date = d.get("pending_date")
+        st.memory_owner = d.get("memory_owner")
+        st.memory_version = int(d.get("memory_version", 0))
+        st.anonymous_profile = d.get("anonymous_profile")
+        st.meal_facts = list(d.get("meal_facts") or [])
+        st.pending_memory = d.get("pending_memory")
+        st.exceptions = dict(d.get("exceptions") or {})
         st.index_version = d.get("index_version")
         st.invalid_recipe_ids = list(d.get("invalid_recipe_ids") or [])
         st.history = list(d.get("history") or [])[-5:]

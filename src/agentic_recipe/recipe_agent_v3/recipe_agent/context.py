@@ -9,7 +9,7 @@ from typing import List, Optional, Sequence
 from .food_filter import canonical_food
 from .prompts import ROUTER_CONTEXT_TEMPLATE
 from .state import DialogueState
-from .utils import join_cn_list, parse_taboos, says_no_taboos
+from .utils import join_cn_list, says_no_taboos
 
 _GREET_RE = re.compile(r"^(你好|您好|hi|hello|嗨|在吗|早上好|中午好|晚上好)[!！。.\s]*$", re.I)
 _EXIT_RE = re.compile(r"^(退出|quit|exit|q)$", re.I)
@@ -53,7 +53,7 @@ def extract_dish_query(text: str) -> str:
     # A restriction may be in its own clause before or after the dish.
     clauses = re.split(r"[，,；;。！？?!]", text)
     part = next((c for c in clauses if is_howto_query(c)), text).strip()
-    part = part.rstrip("呢呀吗吧")
+    part = re.sub(r"^(?:今天|今晚|明天)\s*", "", part.rstrip("呢呀吗吧"))
     part = re.sub(
         r"^(?:(?:能|请)?教我做(?:一份)?|请问|我想学|教我|请教我|想学|帮我查一下|帮我查)", "", part
     )
@@ -153,7 +153,6 @@ class StateDelta:
     pantry: list[str]
     taboos: list[str]
     consumed: list[str]
-    allowed: list[str]
     people: int | None
 
     def apply(self, state: DialogueState) -> None:
@@ -162,9 +161,7 @@ class StateDelta:
             return [x for x in items if canonical_food(x) not in keys]
 
         state.pantry = remove(state.pantry, self.consumed)
-        state.taboos = remove(state.taboos, self.allowed)
         state.update_pantry(self.pantry)
-        state.update_taboos(self.taboos)
         if self.people:
             state.people = self.people
         if self.pantry:
@@ -173,19 +170,20 @@ class StateDelta:
             state.pending_slots.discard("taboos")
 
 
-def parse_delta(text: str, state: DialogueState) -> StateDelta:
+def parse_delta(text: str, state: DialogueState, restrictions: list[str]) -> StateDelta:
     # A bare “没有” may answer a slot but cannot erase prior restrictions.
-    consumed, allowed = [], []
+    consumed = []
     remaining = []
     for clause in re.split(r"[，,。；;！？!?\n]", text):
         clause = clause.strip()
         used = re.fullmatch(r"(.+?)(?:用完|吃完|用光)了?", clause)
-        cancel = re.fullmatch(r"(?:现在)?(?:我)?(?:可以吃|能吃)(.+?)了", clause)
-        cancel = cancel or re.fullmatch(r"取消(?:对)?(.+?)(?:的)?(?:限制|忌口)", clause)
+        if re.search(
+            r"喜欢|偏爱|忘记|取消|个人记忆|我的记忆|确认更正|确认本餐|接受|拒绝|^/|可以吃|(?<!不)能吃",
+            clause,
+        ) and not (is_menu_request(clause) or is_howto_query(clause)):
+            continue
         if used:
             consumed.extend(re.split(r"[、和]", used[1]))
-        elif cancel:
-            allowed.extend(re.split(r"[、和]", cancel[1]))
         else:
             remaining.append(clause)
     content = "，".join(remaining)
@@ -213,4 +211,4 @@ def parse_delta(text: str, state: DialogueState) -> StateDelta:
             if match[1].isdigit()
             else "零一二三四五六七八九".index(match[1].replace("两", "二"))
         )
-    return StateDelta(pantry, parse_taboos(content), consumed, allowed, people)
+    return StateDelta(pantry, restrictions, consumed, people)
