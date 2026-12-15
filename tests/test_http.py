@@ -94,3 +94,15 @@ async def test_separate_sessions_reset_and_exit(client):
     assert "退出" in (await chat(client, "b", "exit"))["raw"]
     assert (await client.get("/health")).json()["sessions"] == 1
     assert (await client.post("/chat", json={"text": "  "})).status_code == 400
+
+
+async def test_confirm_replacement_is_idempotent_and_bound_to_session(client):
+    await chat(client, "a", "有黄瓜、番茄和鸡蛋，不吃花生，推荐两道菜")
+    conflict = await chat(client, "a", "保留第一道，第二道换一个，不吃鸡蛋")
+    assert conflict["status"] == "clarify"
+    assert not (await chat(client, "b", "好的，一起换吧"))["menu"]
+    request = dict(request_id="confirm", expected_version=2)
+    first = await chat(client, "a", "好的，一起换吧", **request)
+    assert len(first["menu"]) == 2
+    assert first == await chat(client, "a", "好的，一起换吧", **request)
+    assert (await chat(client, "a", "第二道第几步放盐？"))["state_version"] == 4

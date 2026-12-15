@@ -15,6 +15,15 @@ from .utils import dedup_keep_order
 
 
 @dataclass
+class PendingMenu:
+    kind: str
+    ids: List[int]
+    index_version: str
+    question: str
+    positions: List[int] = field(default_factory=list)
+
+
+@dataclass
 class DialogueState:
     # user memory
     pantry: List[str] = field(default_factory=list)
@@ -26,6 +35,7 @@ class DialogueState:
     invalid_recipe_ids: List[int] = field(default_factory=list)
     history: list[dict] = field(default_factory=list)
     replacement_pending: bool = False
+    pending_menu: PendingMenu | None = None
 
     # pending slot collection
     pending_slots: Set[str] = field(default_factory=set)  # {"pantry","taboos"}
@@ -79,6 +89,8 @@ class DialogueState:
         st.invalid_recipe_ids = list(d.get("invalid_recipe_ids") or [])
         st.history = list(d.get("history") or [])[-5:]
         st.replacement_pending = bool(d.get("replacement_pending"))
+        if d.get("pending_menu"):
+            st.pending_menu = PendingMenu(**d["pending_menu"])
         st.pantry = list(d.get("pantry") or [])
         st.taboos = list(d.get("taboos") or [])
         st.pending_slots = set(d.get("pending_slots") or [])

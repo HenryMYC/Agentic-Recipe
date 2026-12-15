@@ -8,7 +8,7 @@ import re
 from .agent import Answer, _final_dish_obj_from_candidate, eligible_candidates, pick_diverse_menu
 from .food_filter import candidate_violates_taboos, canonical_food
 from .rag_store import retrieve_recipes
-from .state import DialogueState
+from .state import DialogueState, PendingMenu
 from .tools import ToolRuntime
 
 
@@ -26,6 +26,40 @@ def operation(text: str) -> str | None:
     if _FOLLOW.search(text) or _BY_ID.search(text) or (re.search(_POSITION, text) and "推荐" not in text):
         return "follow_up"
     return None
+
+
+_YES = re.compile(
+    r"好(?:的|啊)?|可以|是的?|行|确认|同意|没问题|(?:确认|请)?(?:一起|都|全部|两道都)?(?:替换|换掉|换)(?:吧|了)?"
+)
+_NO = re.compile(r"算了|取消(?:换菜)?|不(?:用|要|换|需要)(?:一起换|换)?了?|先不换|否")
+
+
+def resume_operation(state, text, version):
+    """Only an explicit answer to the current question may resume the saved operation."""
+    task = state.pending_menu
+    if not task:
+        return operation(text), text, text
+    first, *rest = re.split(r"[，,。！!；;]", text)
+    first = first.strip()
+    if _NO.fullmatch(first) or any(_NO.fullmatch(x.strip()) for x in rest):
+        return "cancel", text, "，".join(x for x in rest if not _NO.fullmatch(x.strip()))
+    if task.kind == "follow_up" and re.fullmatch(
+        rf"(?:{_POSITION}菜?|{_BY_ID.pattern})[。！]?", text, re.I
+    ):
+        intent, request = "follow_up", f"{text}，{task.question}"
+    elif (
+        task.kind == "replace"
+        and first
+        and _YES.fullmatch(first)
+        and not any(re.search(r"推荐|怎么做|做法|撤销|第.+道|别换|不换|不用|不要换", x) for x in rest)
+    ):
+        intent, request = "replace", task.question
+    else:
+        state.pending_menu = None
+        return operation(text), text, text
+    if task.ids != state.last_recipe_ids or task.index_version != version:
+        return "stale", text, text
+    return intent, request, text
 
 
 def _number(x):
@@ -62,8 +96,15 @@ def replace(text, state, tools, refs):
     if len(positions) != 1 or positions & locked or not (positions | locked) <= set(range(len(current))):
         return Answer("请确认要换当前菜单中的第几道菜。", "clarify")
     pos = positions.pop()
-    if conflict := _conflict(state, current, refs, skip=pos):
-        return conflict
+    conflicts = {i for i, rid in enumerate(current) if rid in state.invalid_recipe_ids}
+    approved = set(state.pending_menu.positions) if state.pending_menu else {pos}
+    if conflicts - approved:
+        state.pending_menu = PendingMenu(
+            "replace", current.copy(), tools.index_version, text, sorted(conflicts | {pos})
+        )
+        return _conflict(state, current, refs, skip=pos)
+    state.pending_menu = None
+    positions = conflicts | {pos}
     target = re.search(r"换成\s*([^，,。；;！？?!]+)", text)
     query = target[1].strip() if target else " ".join(canonical_food(x) for x in state.pantry)
     if not query:
@@ -79,20 +120,41 @@ def replace(text, state, tools, refs):
     candidates, _ = eligible_candidates(tools, candidates, state.taboos)
     names = {r["name"] for r in refs.values()}
     choices = [c for c in candidates if c["dish"] not in names]
+    selected = {}
     if target:
-        choices = [c for c in choices if query in (c["dish"], c.get("name"))]
-    else:
-        choices = [c for c, _ in pick_diverse_menu(choices, state.pantry, n=1)]
-    if not choices:
-        return Answer("没有找到满足限制的替代菜，原菜单未更换。", "no_solution")
-    chosen = choices[0]
-    rid = chosen["recipe_id"]
-    current[pos] = rid
-    state.used_recipe_ids.add(rid)
-    return _as_menu(current, {**refs, rid: chosen}, "按指定位置调整菜单")
+        chosen = next((c for c in choices if query in (c["dish"], c.get("name"))), None)
+        if not chosen:
+            return Answer("没有找到符合限制的指定菜，原菜单未更换。", "no_solution")
+        selected[pos] = chosen
+        positions.remove(pos)
+        if positions and not state.pantry:
+            return Answer("请提供现有食材后重新换菜。", "clarify")
+        if positions:
+            prior = retrieve_recipes(
+                tools,
+                query=" ".join(canonical_food(x) for x in state.pantry),
+                views=["ingredient"],
+                k=32,
+                exclude_recipe_ids=state.used_recipe_ids,
+                dedupe_dish=False,
+            )
+            available, _ = eligible_candidates(tools, prior, state.taboos)
+            choices = [c for c in available if c["dish"] not in names | {chosen["dish"]}]
+    picked = pick_diverse_menu(choices, state.pantry, n=len(positions))
+    if len(picked) != len(positions):
+        return Answer("没有找到足够的合规替代菜，原菜单未更换。", "no_solution")
+    for index, (choice, _) in zip(sorted(positions), picked, strict=True):
+        selected[index] = choice
+    for index, choice in selected.items():
+        current[index] = choice["recipe_id"]
+    state.used_recipe_ids.update(current)
+    return _as_menu(
+        current, {**refs, **{c["recipe_id"]: c for c in selected.values()}}, "按指定位置调整菜单"
+    )
 
 
 def follow_up(text, state, tools, refs):
+    state.pending_menu = None
     ids = state.last_recipe_ids
     by_id = _BY_ID.search(text)
     position = re.search(_POSITION, text)
@@ -100,6 +162,7 @@ def follow_up(text, state, tools, refs):
         return Answer("上次换菜未完成，请用原菜单的菜谱 ID 确认要查的菜。", "clarify")
     pos = _number(position[1]) - 1 if position else 0
     if not position and not by_id and len(ids) > 1:
+        state.pending_menu = PendingMenu("follow_up", ids.copy(), tools.index_version, text)
         return Answer("请告诉我要追问第几道菜，或提供当前菜谱 ID。", "clarify")
     rid = int(by_id[1]) if by_id else (ids[pos] if 0 <= pos < len(ids) else None)
     if rid not in refs or (position and not (0 <= pos < len(ids) and ids[pos] == rid)):
@@ -126,6 +189,12 @@ def follow_up(text, state, tools, refs):
 
 
 def menu_turn(intent: str, text: str, state: DialogueState, tools: ToolRuntime, refs: dict) -> Answer:
+    if intent in ("cancel", "stale"):
+        state.pending_menu = None
+        state.replacement_pending = False
+        if intent == "cancel":
+            return Answer("已取消本次操作，保留原菜单和当前忌口。")
+        return Answer("菜单或索引已变化，请重新指定菜品。", "clarify")
     if intent == "undo":
         if not state.history:
             return Answer("没有可以撤销的换菜记录。", "clarify")
@@ -135,7 +204,7 @@ def menu_turn(intent: str, text: str, state: DialogueState, tools: ToolRuntime, 
         ids = snapshot["last_recipe_ids"]
         previous = tools.lookup(ids)
         if conflict := _conflict(state, ids, previous):
-            return conflict
+            return Answer(conflict.raw.split("。")[0] + "。无法撤销，请重新选菜。", "clarify")
         for key in state.menu_snapshot():
             setattr(state, key, snapshot[key])
         state.history.pop()

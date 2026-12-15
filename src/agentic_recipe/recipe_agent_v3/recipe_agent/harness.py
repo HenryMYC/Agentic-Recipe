@@ -11,7 +11,7 @@ from .agent import Answer, plan_turn
 from .context import parse_delta
 from .food_filter import candidate_violates_taboos
 from .llm import usage
-from .menu import menu_turn, operation
+from .menu import menu_turn, resume_operation
 from .state import DialogueState
 from .tools import Budget, ToolError, ToolRuntime, validate_menu
 
@@ -66,7 +66,7 @@ def _state_diff(before, after):
         old, new = getattr(before, field), getattr(after, field)
         if old != new:
             changes[field] = {"before": old, "after": new}
-    for field in ("pending_slots", "pending_intent", "people"):
+    for field in ("pending_slots", "pending_intent", "people", "pending_menu"):
         if getattr(before, field) != getattr(after, field):
             changes[field] = "changed"
     return changes
@@ -87,9 +87,9 @@ def run_turn(
     text = user_text.strip()
     tools = ToolRuntime(store, budget)
     committed = deepcopy(state)
-    delta = parse_delta(text, state)
+    intent, request, content = resume_operation(committed, text, tools.index_version)
+    delta = parse_delta(content, state)
     delta.apply(committed)
-    intent = operation(text)
     menu, evidence, warnings = [], [], []
     counters = dict(calls=0, input_tokens=0, output_tokens=0)
     token = usage.set(counters)
@@ -105,7 +105,7 @@ def run_turn(
         draft = deepcopy(committed)
         if intent:
             route(intent)
-            answer = menu_turn(intent, text, draft, tools, refs)
+            answer = menu_turn(intent, request, draft, tools, refs)
         else:
             answer = plan_turn(
                 draft,
@@ -129,6 +129,7 @@ def run_turn(
             draft.invalid_recipe_ids = []
             draft.replacement_pending = False
             draft.clear_pending()
+            draft.pending_menu = None
         else:
             if (
                 draft.last_recipe_ids != state.last_recipe_ids
