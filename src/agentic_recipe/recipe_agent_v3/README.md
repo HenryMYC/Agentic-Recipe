@@ -2,6 +2,8 @@
 
 从[仓库根目录](../../../README.md)执行以下命令。默认 `fts` 使用内存 SQLite，默认会话互相独立。`main.py` 与 [评测器](README_agent_eval.md) 通过 [runtime.py](recipe_agent/runtime.py) 选择检索和模型依赖，共用 [run_turn](recipe_agent/harness.py)，保留 [agent_step](recipe_agent/agent.py) 字符串接口。
 
+技能由 [注册表](recipe_agent/skills/__init__.py) 按任务加载。CLI 的 `--planner` 与 HTTP 的 `planner` 均支持 `auto`、`greedy`、`beam`、`exact`。参见 [三种算法、改做建议与模型实验](../../../docs/phase3.md)。
+
 个人模式须配对传入 `--memory-db` 和 `--user-id`。同一用户可以在多个独立会话中共享显式忌口、偏好和菜谱反馈。查看、纠错、清空记录与 HTTP 令牌配置见 [Personal Memory 开发文档](../../../docs/phase2.5.md)。
 
 ```bash

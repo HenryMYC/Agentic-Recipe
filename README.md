@@ -1,8 +1,8 @@
 # Agentic Recipe
 
-中文菜谱检索与多轮菜单规划助手。用户可以分几轮补充食材和忌口，临时换菜，或查询某道菜的做法。每道菜都带有可回查的 `recipe_id`，配料和步骤直接取自检索记录。
+中文菜谱检索与多轮菜单规划助手。用户可以分几轮补充食材和忌口，临时换菜，或查询某道菜的做法。每道推荐菜都带有可回查的 `recipe_id`，配料和步骤直接取自检索记录。改做建议单独标注原菜谱与变更步骤。
 
-**[Phase 2.5 个人记忆](docs/phase2.5.md) · [Phase 2 Harness 验收](docs/phase2.md) · [72 秒终端演示](docs/demo/phase1.mp4) · [Phase 1 设计与验收](docs/phase1.md) · [Phase 1.5 评测报告](docs/phase1.5.md) · [技术方案](docs/agent-design.md) · [交付进度](docs/roadmap.md)**
+**[Phase 3 技能与实测](docs/phase3.md) · [Phase 2.5 个人记忆](docs/phase2.5.md) · [Phase 2 Harness 验收](docs/phase2.md) · [72 秒终端演示](docs/demo/phase1.mp4) · [Phase 1 设计与验收](docs/phase1.md) · [Phase 1.5 评测报告](docs/phase1.5.md) · [技术方案](docs/agent-design.md) · [交付进度](docs/roadmap.md)**
 
 ## 先跑一段对话
 
@@ -95,6 +95,19 @@ Alice 再次启动后得到蒜香拍黄瓜 `#102`。Bob 的档案为空，得到
 
 [记忆回归](docs/reports/phase2.5.json)通过 **75/75 个场景、203/203 轮**。在其中 50 轮可检查答案的跨会话请求上，仅切换同一人是否共享档案，回答通过数从 **17 增至 50**。[对照结果](docs/reports/phase2.5-comparison.json)来自合成题和演示库，尚未使用独立留出集。
 
+## Phase 3 · 检索、菜单规划与菜谱改做
+
+```bash
+agentic-recipe -q '马铃薯丝怎么做'
+agentic-recipe --planner beam --json -q '有鸡蛋、番茄和土豆，准备三道菜，尽量少买'
+agentic-recipe --json -q '把蒜香拍黄瓜里的蒜换成姜'
+```
+
+[三个技能](src/agentic_recipe/recipe_agent_v3/recipe_agent/skills/)通过同一入口调用工具。规划可选 `greedy`、`beam` 和 `exact`。默认保留原库存顺序，明确要求少买时穷举有限候选池。改做支持五项有来源的规则，输出建议并保留原菜单。
+
+- [120 个规划场景](docs/reports/phase3-planners.json)中有 119 个有解。Beam Search 有 114 个达到限定候选池的最优值，贪心为 88 个。
+- [Qwen3 本地消融](docs/phase3.md)保留四种实验协议。规则路由且限制输出 ID 时，按需加载说明通过 14/28 题，加上脚本建议后通过 21/28 题。无约束模型路由表现较差。全部采用合成题，未验证真实用户效果。
+
 ## 模块和限制
 
 | 入口 | 职责 |
@@ -106,7 +119,7 @@ Alice 再次启动后得到蒜香拍黄瓜 `#102`。Bob 的档案为空，得到
 | [忌口过滤](src/agentic_recipe/recipe_agent_v3/recipe_agent/food_filter.py) | 核对菜名、配料和步骤，再对可用候选按菜名去重 |
 | [评测器](src/agentic_recipe/recipe_agent_v3/README_agent_eval.md) | 每段会话独立初始化，记录每轮状态、输出、调用数与失败原因 |
 
-默认模式使用规则和小型词表，支持整轮换菜、按位置替换、撤销与追问。菜单可包含库存之外的辅料，忌口匹配不能提供过敏安全保证。Skills、完整实验与 Web 前端仍在[后续计划](docs/roadmap.md)中。
+默认模式使用规则和小型词表，支持整轮换菜、按位置替换、撤销与追问。菜单可包含库存之外的辅料，忌口匹配不能提供过敏安全保证。完整索引、留出实验与 Web 前端仍在[后续计划](docs/roadmap.md)中。
 
 ## 可选模型和历史实验
 

@@ -30,6 +30,15 @@ recipe-eval --suite dev --report outputs/dev.json --markdown outputs/dev.md
 
 `--suite` 使用仓库相对路径。在其他目录使用 `--cases` 传入明确的题单路径。`schema`、固定候选和演示菜谱随 Python 包分发。题单和基线由仓库管理。原始数据和私有留出题不打进安装包。
 
+## 技能回归与消融
+
+```bash
+python -m pytest -q tests/test_skills.py tests/test_skill_experiments.py
+python scripts/compare_planners.py --repeat 5
+```
+
+技能的 30 个交互场景与脚本同目录管理，使用 pytest 检查组合路径和提案。规划对照包含 120 题。[模型输入](datasets/experiments/skills.json)另含 28 个决策请求。每套协议各跑四组，结果及本地模型复现步骤见[技能实验文档](../docs/phase3.md)。
+
 ## 重点看哪一轮
 
 打开报告，按 `cases[].id` 找到场景。先读 `turns[].expected`，再看 `intent`、`events`、`state` 和 `result`，按 `issues[].stage` 与 `check` 定位失败。`planned_faults` 是本轮预定注入序列，实际消耗情况在 `events[].fault`。用 `--case-id` 可单独回放。
