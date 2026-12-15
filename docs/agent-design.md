@@ -1,6 +1,6 @@
 # Agentic Recipe 技术设计
 
-[Phase 1](phase1.md)、[Phase 1.5](phase1.5.md) 和 [Phase 2](phase2.md) 已完成轻量路径验证，CLI 与 HTTP 共用 [Harness](../src/agentic_recipe/recipe_agent_v3/recipe_agent/harness.py)，基线版本为 `47ff1e9`。本文描述目标架构。Harness、Skills、完整实验和新 HTTP 契约的进度见[交付清单](roadmap.md)。
+[Phase 1](phase1.md)、[Phase 1.5](phase1.5.md)、[Phase 2](phase2.md) 和 [Phase 2.5](phase2.5.md) 已完成轻量路径验证，CLI 与 HTTP 共用 [Harness](../src/agentic_recipe/recipe_agent_v3/recipe_agent/harness.py)，基线版本为 `47ff1e9`。本文描述目标架构。Harness、Skills、完整实验和新 HTTP 契约的进度见[交付清单](roadmap.md)。
 
 核心问题是，在模型和检索候选相同的情况下，显式管理状态、工具执行和结果校验，能否提高小模型处理复杂约束的成功率？增加可复用技能后，收益能否覆盖额外的延迟和 Token 开销？
 
@@ -50,6 +50,12 @@ Harness   读取快照 → 解析变更 → 更新约束 → 选择任务
 | 校验与恢复 | 候选和最终输出均校验。只有软偏好允许降级。限制更新与菜单提交分离，失败保留新限制，标记已失效的菜单项 | 新增忌口后检索失败，下一轮仍遵守新限制 |
 | 可观测性 | 记录 trace_id、技能版本、状态差异、工具耗时、候选 ID、过滤原因、模型调用数和 Token。默认隐藏原始用户文本 | 能按失败阶段回放输入与输出，无需记录模型内部推理 |
 
+### 个人档案与会话边界
+
+[Phase 2.5](phase2.5.md) 在任务规划前合并用户档案、当天限制与本餐信息。工作记忆保存尚未完成的澄清，会话记忆保存菜谱位置和库存。可选的 [SQLite 存储](../src/agentic_recipe/recipe_agent_v3/recipe_agent/memory_store.py) 只持久化个人事实与最近 50 条显式反馈。匿名模式沿用本地会话。个人模式按用户读取新版本，快照不能把旧档案覆盖到数据库。
+
+[决策层](../src/agentic_recipe/recipe_agent_v3/recipe_agent/memory.py) 在校验硬约束后才引入口味排序。工具异常保留本轮明确的限制。另一会话更新档案时，版本检查阻止提交基于旧约束的菜单。敏感更正的确认绑定实体、会话、日期和档案版本，不能复用一般换菜的“好的”。
+
 ### 工具接口与检索
 
 | 拟定接口 | 结果和约束 |
@@ -89,7 +95,7 @@ skills/meal-planning/
 
 ### 数据和评分
 
-现行实现见[评测设计](evaluation-design.md)、[标注规范](annotation-guideline.md)与[数据目录](../evals/README.md)。当前 22 个稳定场景执行严格验收，Phase 2 的 63 个候选回归场景按快照检查新增失败。下面的四层完整指标和模型对照实验仍在计划中。
+现行实现见[评测设计](evaluation-design.md)、[标注规范](annotation-guideline.md)与[数据目录](../evals/README.md)。当前 22 个早期场景、63 个 Harness 场景和 75 个记忆场景共 160 个严格验收，另有 30 个开发样例。下面的四层完整指标和模型对照实验仍在计划中。
 
 - **回归集**使用上述 12 个固定候选用例共 17 轮，逐步补充稀疏 ID、同名菜、工具超时、重复请求、压缩记忆和无解。一个用例从空会话开始，任一必需断言失败则该轮失败，任一必需轮失败则整段失败。
 - **FTS 集成测试**用[独立的 10 个场景](examples/fts-cases.json)在 24 道示例菜谱上执行 SQL，逐轮核对来源 ID 和配料。这批样例单独报告，不计入留出集。
@@ -122,7 +128,7 @@ skills/meal-planning/
 
 ## 5. HTTP 契约与后续前端
 
-保留 [现有 API](../src/agentic_recipe/recipe_agent_v3/recipe_agent/api.py) 的 `/chat`、`/reset` 和 `/health`，兼容原有 `session_id`、`raw`、`rendered`。Phase 2 已增加以下响应字段。下方使用示意 ID，实际请求见[复现命令](phase2.md)。
+保留 [现有 API](../src/agentic_recipe/recipe_agent_v3/recipe_agent/api.py) 的 `/chat`、`/reset` 和 `/health`，兼容原有 `session_id`、`raw`、`rendered`。Phase 2 已增加以下响应字段。启用[个人记忆](phase2.5.md)后服务从 Bearer 令牌取得身份，分别维护会话版本和档案版本。下方使用示意 ID，实际请求见[复现命令](phase2.md)。
 
 ```json
 {

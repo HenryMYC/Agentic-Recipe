@@ -2,7 +2,7 @@
 
 中文菜谱检索与多轮菜单规划助手。用户可以分几轮补充食材和忌口，临时换菜，或查询某道菜的做法。每道菜都带有可回查的 `recipe_id`，配料和步骤直接取自检索记录。
 
-**[Phase 2 Harness 验收](docs/phase2.md) · [72 秒终端演示](docs/demo/phase1.mp4) · [Phase 1 设计与验收](docs/phase1.md) · [Phase 1.5 评测报告](docs/phase1.5.md) · [技术方案](docs/agent-design.md) · [交付进度](docs/roadmap.md)**
+**[Phase 2.5 个人记忆](docs/phase2.5.md) · [Phase 2 Harness 验收](docs/phase2.md) · [72 秒终端演示](docs/demo/phase1.mp4) · [Phase 1 设计与验收](docs/phase1.md) · [Phase 1.5 评测报告](docs/phase1.5.md) · [技术方案](docs/agent-design.md) · [交付进度](docs/roadmap.md)**
 
 ## 先跑一段对话
 
@@ -61,7 +61,7 @@ recipe-eval --suite phase2 --case-id T11 --report outputs/T11.json
 recipe-eval --suite phase2 --report outputs/phase2.json --markdown outputs/phase2.md
 ```
 
-[首次验收](docs/phase1.5.md)中 T11 模拟检索工具返回未知 ID。Phase 2 增加原库回查，拒绝提交该菜单。当前 CI 对 fixed、fts、phase2 均要求全部通过，并重放 Phase 2 逐轮决策。
+[首次验收](docs/phase1.5.md)中 T11 模拟检索工具返回未知 ID。Phase 2 增加原库回查，拒绝提交该菜单。当前 CI 对 fixed、fts、phase2 和 memory 均要求全部通过，并重放 Phase 2 和个人记忆的逐轮决策。
 
 ## Phase 2 · 试试保留、替换和追问
 
@@ -81,12 +81,27 @@ python -m pip install -e '.[api]'
 python -m uvicorn agentic_recipe.recipe_agent_v3.recipe_agent.api:app --host 127.0.0.1 --port 8000 --workers 1
 ```
 
+## Phase 2.5 · 换个会话，记住谁在吃饭
+
+默认使用匿名会话。用一个新的本地 SQLite 文件执行下面三个独立进程，观察同一人的忌口与偏好如何改变选菜。
+
+```bash
+agentic-recipe --memory-db outputs/demo.sqlite3 --user-id alice -q '我对花生过敏' -q '我喜欢蒜'
+agentic-recipe --memory-db outputs/demo.sqlite3 --user-id alice -q '/memory' -q '我有黄瓜，推荐一道菜'
+agentic-recipe --memory-db outputs/demo.sqlite3 --user-id bob -q '/memory' -q '我有黄瓜，推荐一道菜'
+```
+
+Alice 再次启动后得到蒜香拍黄瓜 `#102`。Bob 的档案为空，得到花生拌黄瓜 `#101`。用 `/reset` 重置当前会话，用 `/forget` 并确认清空个人记录。CLI 适用于可信本机，档案以明文存放。详见[冲突规则与 HTTP 配置](docs/phase2.5.md)。
+
+[记忆回归](docs/reports/phase2.5.json)通过 **75/75 个场景、203/203 轮**。在其中 50 轮可检查答案的跨会话请求上，仅切换同一人是否共享档案，回答通过数从 **17 增至 50**。[对照结果](docs/reports/phase2.5-comparison.json)来自合成题和演示库，尚未使用独立留出集。
+
 ## 模块和限制
 
 | 入口 | 职责 |
 | --- | --- |
 | [Harness](src/agentic_recipe/recipe_agent_v3/recipe_agent/harness.py) | 共用逐轮入口，隔离状态变更，限制工具调用，校验后提交并生成 Trace |
 | [对话与状态](src/agentic_recipe/recipe_agent_v3/recipe_agent/agent.py) | 先合并本轮限制，再追问、恢复任务、查做法或换菜 |
+| [个人记忆](src/agentic_recipe/recipe_agent_v3/recipe_agent/memory.py) | 合并长期与临时限制、处理冲突、按偏好与显式反馈排序 |
 | [检索](src/agentic_recipe/recipe_agent_v3/recipe_agent/rag_store.py) | 使用食材和做法两类视图。保留同名候选，按 ID 回取原文 |
 | [忌口过滤](src/agentic_recipe/recipe_agent_v3/recipe_agent/food_filter.py) | 核对菜名、配料和步骤，再对可用候选按菜名去重 |
 | [评测器](src/agentic_recipe/recipe_agent_v3/README_agent_eval.md) | 每段会话独立初始化，记录每轮状态、输出、调用数与失败原因 |

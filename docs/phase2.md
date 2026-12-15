@@ -38,6 +38,8 @@ agentic-recipe -q '有黄瓜、番茄和鸡蛋，不吃花生，两个人吃，�
 - 追问“第几步放盐？”后回答“第二道”会沿用原问题。撤销遇到限制时明确拒绝恢复旧菜。
 - [状态回归测试](../tests/test_clarification.py)与 [HTTP 测试](../tests/test_http.py)覆盖快照恢复、拒绝、超时、跨会话和重发。旧版测试中 9 个新增场景失败，修复后 10 个场景与 HTTP 幂等用例全部通过，共 162 项测试。
 
+修复提交 [afa1a00](https://github.com/HenryMYC/Agentic-Recipe/commit/afa1a00) 通过[分支测试](https://github.com/HenryMYC/Agentic-Recipe/actions/runs/49587071756)，合并到 [efe861d](https://github.com/HenryMYC/Agentic-Recipe/commit/efe861d) 后 [main 双版本测试](https://github.com/HenryMYC/Agentic-Recipe/actions/runs/49587315362)通过。下文保留 Phase 2 当时的接口与首次验收数据。后续的用户令牌、`memory_version` 和旧缓存失效规则见 [Phase 2.5](phase2.5.md)。
+
 ## 一轮内哪些信息可以提交
 
 1. [上下文解析](../src/agentic_recipe/recipe_agent_v3/recipe_agent/context.py)先提取食材增减、忌口增减和人数。只在用户明确点名单项时解除限制。模型路由上下文保留全部忌口、菜单 ID 和待办意图，最近 12 项库存和两段各 80 字的请求进入提示。校验始终读取完整状态。

@@ -1,4 +1,4 @@
-# 对话评测设计 · Phase 1.5
+# 对话评测设计 · Phase 1.5 至 2.5
 
 [运行命令](../evals/README.md) · [标注规范](annotation-guideline.md) · [本轮结果与待修问题](phase1.5.md)
 
@@ -31,10 +31,19 @@ JSONL → Schema 和一致性检查 → Runner → v3 agent_step
 ## 数据边界
 
 - `--suite fixed` 使用[固定候选](../src/agentic_recipe/evals/fixtures/fixed-v1.json)。保留旧版改写和检索接口调用次数，FTS 和向量调用均为零。
-- `--suite fts`、`phase2` 和 `dev` 均查询 24 道演示菜谱。除明确标注注入故障的调用，执行真实 SQLite FTS5。`retrieval_calls` 统计接口调用尝试，`fts_calls` 只统计实际全文查询，`vector_calls` 独立统计。
+- `--suite fts`、`phase2`、`memory` 和 `dev` 均查询 24 道演示菜谱。除明确标注注入故障的调用，执行真实 SQLite FTS5。`retrieval_calls` 统计接口调用尝试，`fts_calls` 只统计实际全文查询，`vector_calls` 独立统计。
 - `--mode full --cases ...` 用于自备题单、模型与索引。完整环境配置见 [v3 说明](../src/agentic_recipe/recipe_agent_v3/README.md)。本阶段没有运行模型实验。
 - `--validate` 检查目录与 `split`、全局 ID、题单内模式和数据版本、已有 `group_id` 跨集合冲突。对整段输入进行 Unicode 规范化并忽略空格、标点、大小写，再检查跨集合重复。该检查无法自动发现全部语义近重复，也不覆盖训练数据和索引，须按[标注规范](annotation-guideline.md)人工复核。
 - 题单里允许多个有效结果。`retrieval` 看本轮所有检索事件的候选并集，`output` 看最终回答。`require_evidence` 要求本轮搜索命中或显式按 ID 回查，并校验原文完全一致，适用于演示库；外部库可能截断长菜谱，使用该断言前需要约定截断与引用规则。
+
+## 个人记忆的标注和评分
+
+[记忆题单](../evals/datasets/regression/memory.jsonl) 复用 v1 格式。每例开启独立的内存 SQLite 档案库。在每轮输入上指定 `actor`，用 `session` 区分同一人的会话。不同人可以复用会话名。可选 `day` 表示从 2026-01-01 起的自然日偏移，缺省沿用上一轮，首轮默认为 0，整例禁止倒退。
+
+- 先写明确的行为目标。例 M11 用会话 a 声明过敏，再让同一人在 b 查询受限菜谱。M56 用同一个会话名切换用户，检查记录归属。
+- `expected.memory.status` 检查响应状态。其他可选字段逐项对照真实档案，包含长期事实、当日记录、反馈数和版本。有效约束另外用 `state.taboos_equals` 检查，避免把同行者限制误计为个人事实。
+- 选菜轮核对实际 ID、数量、排除项和原库证据。无解轮要求无菜并检查状态。用例通过要求所有标注断言均通过。候选回放仍运行记忆读写，校验每轮决策，FTS 次数须为零。
+- [对照脚本](../scripts/compare_memory.py) 在两种档案分配方式下重跑同一组题。选轮只看输入顺序和预先标注的期望。跨会话回答分数要求状态一致并通过除内部记忆与会话状态外的断言。另查禁止菜品、跨人污染与日期失效。[结果与分母](phase2.5.md)均限制在这套合成回归题内。
 
 ## 故障注入
 
@@ -58,7 +67,7 @@ T06 计划第一次超时，第二次正常返回，断言共调用两次并核�
 4. **严格验收**默认使用 `--gate strict`。全部通过返回 `0`，评测失败返回 `1`。参数、数据、配置或输入错误返回 `2`。
 5. **新增退化检查**使用 `--gate no-regressions` 与已复核的快照。逐项比较场景 ID、轮次、阶段、断言及出现次数。异常还会区分类型。一个旧问题修复不能抵消另一个新失败。快照只追踪断言粒度，同一断言内部失败内容的变化仍需阅读报告。留出集禁止使用此门槛。
 
-[CI 工作流](../.github/workflows/ci.yml)对 fixed、fts 和 phase2 严格验收，并检查 Phase 2 离线回放的一致性。开发集只参与格式和划分检查。GitHub 的任务摘要包含每组通过数和失败位置，附件保留 JSON 及 Markdown。报告含用户原文和状态，CI 只使用可公开的题单。
+[CI 工作流](../.github/workflows/ci.yml)对 fixed、fts、phase2 和 memory 严格验收，检查后两套离线回放的一致性，并核对记忆对照快照。开发集只参与格式和划分检查。GitHub 的任务摘要包含每组通过数和失败位置，附件保留 JSON 及 Markdown。报告含用户原文和状态，CI 只使用可公开的题单。
 
 ## 快照维护
 

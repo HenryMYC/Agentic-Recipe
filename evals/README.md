@@ -10,6 +10,9 @@ recipe-eval --suite fixed --baseline docs/examples/dialogue-baseline.json --repo
 recipe-eval --suite fts --report outputs/fts.json
 recipe-eval --suite phase2 --report outputs/phase2.json --markdown outputs/phase2.md
 recipe-eval --suite phase2 --case-id T11 --report outputs/T11.json
+recipe-eval --suite memory --report outputs/memory.json --record-candidates outputs/memory.candidates.json
+recipe-eval --suite memory --replay-candidates outputs/memory.candidates.json --report outputs/memory-replay.json
+python scripts/compare_memory.py
 recipe-eval --suite dev --report outputs/dev.json --markdown outputs/dev.md
 ```
 
@@ -20,6 +23,7 @@ recipe-eval --suite dev --report outputs/dev.json --markdown outputs/dev.md
 | [fixed](datasets/regression/dialogue.jsonl) | 12 段对话，固定候选隔离决策 | 每次 CI，全部通过 |
 | [fts](datasets/regression/retrieval.jsonl) | 10 段对话，真实 SQLite FTS5 | 每次 CI，全部通过 |
 | [phase2](datasets/regression/phase2/) | 63 个回归场景，含故障注入 | 每次 CI 全部通过，并脱离 SQLite 逐轮复现 |
+| [memory](datasets/regression/memory.jsonl) | 75 个个人记忆场景，203 轮，按用户、会话和日期运行 | CI 全部通过，回放决策并核对[共享档案对照](../docs/phase2.5.md) |
 | [dev](datasets/dev/tasks.jsonl) | 30 个开发样例，按做法、菜单、多轮各 10 个划分 | 本地诊断和调参，CI 仅检查数据 |
 | [holdout](datasets/holdout/README.md) | 留出集登记和冻结要求 | 独立复核后用于发布实验 |
 | [bad_cases](datasets/bad_cases/README.md) | 失败样本的脱敏、缩减和晋升流程 | 发现问题时 |
