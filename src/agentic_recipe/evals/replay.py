@@ -65,6 +65,7 @@ class CandidateTape:
         decision = digest(
             {
                 **{k: log[k] for k in ("intent", "state", "result", "events", "lookup_ids", "issues")},
+                "memory": log.get("memory"),
                 **{k: trace.get(k) for k in ("status", "evidence", "filtered", "warnings")},
             }
         )

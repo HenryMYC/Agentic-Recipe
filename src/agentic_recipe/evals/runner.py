@@ -3,22 +3,25 @@
 from __future__ import annotations
 
 from collections import Counter
+from contextlib import closing, nullcontext
 from dataclasses import asdict
+from datetime import date, timedelta
 
 from agentic_recipe.recipe_agent_v3.recipe_agent.agent import agent_step
 from agentic_recipe.recipe_agent_v3.recipe_agent.llm import LLMConfig
+from agentic_recipe.recipe_agent_v3.recipe_agent.memory_store import MemoryStore
 from agentic_recipe.recipe_agent_v3.recipe_agent.rag_store import RAGStore
 from agentic_recipe.recipe_agent_v3.recipe_agent.renderer import try_parse_agent_json
 from agentic_recipe.recipe_agent_v3.recipe_agent.state import DialogueState
 
 from .cases import turn_checks
-from .graders import Failure, Observation, grade
+from .graders import Failure, Observation, grade, grade_memory
 from .replay import CandidateTape
 from .reporter import summarize
 from .source import EvaluationSource
 
 
-def run_turn(turn, state, source, tokenizer, model, cfg):
+def run_turn(turn, state, source, tokenizer, model, cfg, user=None, day=None):
     expected = turn_checks(turn)
     before = set(state.used_recipe_ids)
     active_ids = set(state.last_recipe_ids)
@@ -38,6 +41,8 @@ def run_turn(turn, state, source, tokenizer, model, cfg):
             llm_cfg=cfg,
             on_intent=intents.append,
             on_trace=traces.append,
+            user_memory=user,
+            day=day,
         )
         if not isinstance(raw, str) or not raw.strip():
             errors.append(Failure("output", "empty", "未返回有效的文本或菜谱"))
@@ -77,9 +82,29 @@ def run_turn(turn, state, source, tokenizer, model, cfg):
         allowed.intersection(source.lookups),
     )
     errors.extend(grade(expected, obs))
+    observed = {}
+    if user:
+        profile = user.read()
+        observed = {
+            kind: sorted(f.entity for f in profile.facts if f.category == kind and f.scope == "persistent")
+            for kind in ("allergy", "avoid", "like", "dislike")
+        }
+        observed.update(
+            version=profile.version,
+            status=traces[-1]["status"] if traces else None,
+            today=sorted(
+                f.entity for f in profile.facts if f.scope == "day" and f.starts_on == day.isoformat()
+            ),
+            feedback_count=len(profile.feedback),
+        )
+        errors.extend(grade_memory(expected["memory"], observed))
+    # Do not put per-database identity keys or serialized profiles in evaluation reports.
+    obs.state.pop("memory_owner", None)
+    obs.state.pop("anonymous_profile", None)
     delta = calls - start
     return {
         "user": turn["user"],
+        **({"actor": turn["actor"], "day": day.isoformat(), "memory": observed} if user else {}),
         "expected": expected,
         "planned_faults": list(source.faults),
         "session": turn.get("session", "default"),
@@ -106,6 +131,7 @@ def evaluate(
     model=None,
     cfg: LLMConfig | None = None,
     limit: int | None = None,
+    share_profiles: bool = True,
 ) -> dict:
     if mode not in ("fixed", "fts", "full") or (mode == "fixed") != (store is None):
         raise ValueError("评测模式与检索库不匹配")
@@ -125,20 +151,35 @@ def evaluate(
             c for c in spec.get("candidates", []) if "pool" not in case or c["recipe_id"] in case["pool"]
         ]
         logs = []
-        for turn in case["turns"]:
-            key = turn.get("session", "default")
-            if key not in sessions:
-                sessions[key] = DialogueState.from_json(case.get("init_state", {}))
-            if turn.get("restore"):
-                sessions[key] = DialogueState.from_json(sessions[key].to_json())
-            if isinstance(store, CandidateTape):
-                store.begin(case["id"], len(logs) + 1)
-            source = EvaluationSource(store, fixtures, limit, turn.get("faults", []))
-            log = run_turn(turn, sessions[key], source, tokenizer, model, cfg)
-            if isinstance(store, CandidateTape):
-                store.end(log)
-            traces.setdefault(case["id"], []).append(log.pop("trace"))
-            logs.append(log)
+        offset = 0
+        resources = (
+            closing(MemoryStore(":memory:"))
+            if case.get("category", "").startswith("memory_")
+            else nullcontext()
+        )
+        with resources as db:
+            for turn in case["turns"]:
+                user = None
+                if db:
+                    principal = turn["actor"]
+                    if not share_profiles:
+                        principal += "|" + turn.get("session", "default")
+                    user = db.user(principal)
+                offset = turn.get("day", offset)
+                day = date(2026, 1, 1) + timedelta(days=offset)
+                key = (turn.get("actor"), turn.get("session", "default"))
+                if key not in sessions:
+                    sessions[key] = DialogueState.from_json(case.get("init_state", {}))
+                if turn.get("restore"):
+                    sessions[key] = DialogueState.from_json(sessions[key].to_json())
+                if isinstance(store, CandidateTape):
+                    store.begin(case["id"], len(logs) + 1)
+                source = EvaluationSource(store, fixtures, limit, turn.get("faults", []))
+                log = run_turn(turn, sessions[key], source, tokenizer, model, cfg, user, day)
+                if isinstance(store, CandidateTape):
+                    store.end(log)
+                traces.setdefault(case["id"], []).append(log.pop("trace"))
+                logs.append(log)
         reports.append(
             {
                 "id": case["id"],

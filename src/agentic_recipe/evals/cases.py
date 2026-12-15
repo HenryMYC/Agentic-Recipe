@@ -14,6 +14,7 @@ SUITES = {
     "fixed": ROOT / "regression/dialogue.jsonl",
     "fts": ROOT / "regression/retrieval.jsonl",
     "phase2": ROOT / "regression/phase2",
+    "memory": ROOT / "regression/memory.jsonl",
     "dev": ROOT / "dev/tasks.jsonl",
 }
 
@@ -117,9 +118,18 @@ def validate_case(case: dict) -> None:
         if set(case["pool"]) - allowed:
             raise ValueError(f"{cid} pool 中有未知固定候选")
         allowed = set(case["pool"])
+    day = 0
     for number, turn in enumerate(case["turns"], 1):
         prefix = f"{cid} 第 {number} 轮"
         expected = turn["expected"]
+        if case["category"].startswith("memory_"):
+            if mode != "fts" or not turn.get("actor") or "memory" not in expected:
+                raise ValueError(f"{prefix} 记忆用例需要 fts、actor 和 memory 断言")
+            if turn.get("day", day) < day:
+                raise ValueError(f"{prefix} 日期不能倒退")
+            day = turn.get("day", day)
+        elif "actor" in turn or "day" in turn or "memory" in expected:
+            raise ValueError(f"{prefix} 仅记忆用例支持个人档案和虚拟日期")
         tools = expected.get("tools", {})
         output = expected.get("output", {})
         retrieval = expected.get("retrieval", {})

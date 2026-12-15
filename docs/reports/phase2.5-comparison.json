@@ -1,0 +1,76 @@
+{
+  "cases_sha256": "3ae8221206d06d9f1d2c776afcd9298e0a9f52cb86af4750a869b09d126870ea",
+  "recipes_sha256": "d83d322e7163e85a0260be17c8891a41bd964211d912c56cbc54e69c2d5009a1",
+  "session_only": {
+    "cross_session_answers": {
+      "passed": 17,
+      "total": 50
+    },
+    "forbidden_dish_probes": {
+      "violations": 26,
+      "total": 33
+    },
+    "other_actor_profile_probes": {
+      "unexpected": 0,
+      "total": 6
+    },
+    "post_expiry_state_probes": {
+      "mismatches": 2,
+      "total": 8
+    }
+  },
+  "personal": {
+    "cross_session_answers": {
+      "passed": 50,
+      "total": 50
+    },
+    "forbidden_dish_probes": {
+      "violations": 0,
+      "total": 33
+    },
+    "other_actor_profile_probes": {
+      "unexpected": 0,
+      "total": 6
+    },
+    "post_expiry_state_probes": {
+      "mismatches": 0,
+      "total": 8
+    }
+  },
+  "fixed": [
+    "M03/2",
+    "M04/2",
+    "M11/2",
+    "M12/2",
+    "M13/2",
+    "M14/2",
+    "M15/2",
+    "M16/2",
+    "M17/3",
+    "M18/3",
+    "M19/3",
+    "M26/3",
+    "M30/4",
+    "M31/3",
+    "M32/3",
+    "M34/4",
+    "M35/4",
+    "M36/3",
+    "M38/4",
+    "M39/2",
+    "M41/5",
+    "M42/3",
+    "M43/3",
+    "M45/4",
+    "M47/2",
+    "M49/4",
+    "M50/4",
+    "M53/2",
+    "M56/3",
+    "M57/2",
+    "M60/3",
+    "M62/4",
+    "M63/4"
+  ],
+  "regressions": []
+}

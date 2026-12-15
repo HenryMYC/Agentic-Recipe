@@ -154,6 +154,15 @@ def grade_output(out: dict, obs: Observation):
                 yield Failure("evidence", "content", f"#{rid} 菜名、配料或步骤与来源不符")
 
 
+def grade_memory(expected, actual):
+    for key, wanted in expected.items():
+        value = actual.get(key)
+        if isinstance(wanted, list):
+            wanted = sorted(wanted)
+        if value != wanted:
+            yield Failure("memory", key, f"{key} 期望 {wanted}，实际 {value}")
+
+
 def grade(expected: dict, obs: Observation) -> list[Failure]:
     errors = []
     if "intent" in expected and expected["intent"] != obs.intent:

@@ -44,13 +44,22 @@ jobs:
         run: >-
           recipe-eval --suite phase2 --replay-candidates outputs/phase2.candidates.json
           --report outputs/replay.json
+      - name: Verify scoped memory and replay personal decisions
+        if: ${{ !cancelled() }}
+        run: |
+          recipe-eval --suite memory --report outputs/memory.json --markdown outputs/memory.md --record-candidates outputs/memory.candidates.json
+          recipe-eval --suite memory --replay-candidates outputs/memory.candidates.json --report outputs/memory-replay.json
+      - name: Compare shared and session-only profiles
+        run: |
+          python scripts/compare_memory.py > outputs/memory-comparison.json
+          diff -u docs/reports/phase2.5-comparison.json outputs/memory-comparison.json
       - name: Run unit and integration tests
         if: ${{ !cancelled() }}
         run: python -m pytest -q
       - name: Publish per-suite summaries
         if: ${{ !cancelled() }}
         run: |
-          for file in outputs/{fixed,fts,phase2}.md; do
+          for file in outputs/{fixed,fts,phase2,memory}.md; do
             if [ -f "$file" ]; then
               cat "$file" >> "$GITHUB_STEP_SUMMARY"
               echo >> "$GITHUB_STEP_SUMMARY"
