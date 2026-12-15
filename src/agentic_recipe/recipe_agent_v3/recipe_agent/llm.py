@@ -6,6 +6,7 @@ LLM wrappers: robust JSON calls with retries.
 from __future__ import annotations
 
 import logging
+from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Any, Dict, List
 
@@ -14,6 +15,7 @@ from . import prompts
 
 
 logger = logging.getLogger(__name__)
+usage: ContextVar[dict | None] = ContextVar("llm_usage", default=None)
 
 
 @dataclass
@@ -58,9 +60,15 @@ def llm_chat(
         pad_token_id=tokenizer.pad_token_id,
     )
 
+    counters = usage.get()
+    if counters is not None:
+        counters["calls"] += 1
+        counters["input_tokens"] += int(inputs["input_ids"].shape[-1])
     with torch.no_grad():
         out = model.generate(**inputs, generation_config=gen_cfg)
 
+    if counters is not None:
+        counters["output_tokens"] += int(out.shape[-1] - inputs["input_ids"].shape[-1])
     text = tokenizer.decode(out[0][inputs["input_ids"].shape[-1] :], skip_special_tokens=True)
     return (text or "").strip()
 
@@ -77,7 +85,6 @@ def _call_json_with_retries(
     retries: int,
     log_prefix: str,
 ) -> Dict[str, Any]:
-    last_raw = ""
     for attempt in range(retries + 1):
         raw = llm_chat(
             tokenizer,
@@ -88,11 +95,9 @@ def _call_json_with_retries(
             top_p=top_p,
             do_sample=do_sample,
         )
-        last_raw = raw
         obj = safe_load_json_obj(raw)
-        logger.info("[%s raw attempt=%s]%s", log_prefix, attempt, raw)
+        logger.info("[%s attempt=%s valid=%s]", log_prefix, attempt, obj is not None)
         if obj is not None:
-            logger.info("[%s parsed]%s", log_prefix, obj)
             return obj
 
         # Retry: append a strict reminder
@@ -106,7 +111,7 @@ def _call_json_with_retries(
             }
         ]
 
-    logger.warning("[%s failed] last_raw=%s", log_prefix, last_raw)
+    logger.warning("[%s failed]", log_prefix)
     return {}  # caller handles fallback
 
 
@@ -132,7 +137,7 @@ def llm_router(
         log_prefix="router",
     )
 
-    intent = (obj.get("intent") or "other").strip()
+    intent = obj["intent"].strip() if isinstance(obj.get("intent"), str) else "other"
     if intent not in allowed_intents:
         intent = "other"
 
@@ -141,7 +146,7 @@ def llm_router(
 
     parsed = {
         "intent": intent,
-        "dish_query": (obj.get("dish_query") or "").strip(),
+        "dish_query": obj["dish_query"].strip() if isinstance(obj.get("dish_query"), str) else "",
         "pantry": [x for x in pantry if isinstance(x, str)],
         "taboos": [x for x in taboos if isinstance(x, str)],
         "wants_new": bool(obj.get("wants_new", False)),

@@ -12,12 +12,13 @@ dependencies = []
 
 [project.optional-dependencies]
 eval = ["jsonschema>=4.18,<5"]
-test = ["pytest>=8,<10", "jsonschema>=4.18,<5"]
+api = ["fastapi>=0.115,<1", "uvicorn>=0.30"]
+test = ["pytest>=8,<10", "jsonschema>=4.18,<5", "fastapi>=0.115,<1", "httpx>=0.27,<1"]
 full = [
     "jsonschema>=4.18,<5",
     "accelerate>=0.33",
     "faiss-cpu>=1.8",
-    "fastapi>=0.110",
+    "fastapi>=0.115,<1",
     "numpy>=1.26",
     "sentence-transformers>=3",
     "torch>=2.1",

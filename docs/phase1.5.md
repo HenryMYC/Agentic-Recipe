@@ -2,7 +2,7 @@
 
 2026 年 12 月 14 日，基于 Phase 1 提交 `8066a5f`。 [运行命令](../evals/README.md) · [评测设计](evaluation-design.md) · [标注规范](annotation-guideline.md)
 
-**原有 22 个场景全部通过。** 新增 63 个 Phase 2 验收场景，当前通过 45 个，暴露 18 个待修场景。另有 30 个开发样例。它们都使用规则和小型菜谱库，或固定候选。本次只度量可复现行为，不据此估计真实用户成功率。
+**原有 22 个场景全部通过。** 新增 63 个 Phase 2 验收场景，首次通过 45 个，暴露 18 个待修场景。另有 30 个开发样例。它们都使用规则和小型菜谱库，或固定候选。本次只度量可复现行为，不据此估计真实用户成功率。
 
 | 题单 | 通过场景 | 通过轮次 | 解释 |
 | --- | ---: | ---: | --- |
@@ -28,13 +28,13 @@ recipe-eval --suite phase2 --case-id T11 --report outputs/T11.json
 recipe-eval --suite phase2 --report outputs/phase2.json --markdown outputs/phase2.md
 ```
 
-当前两条命令均应返回 `1`。查看 T11 的 `events[0].fault`、`state.last_recipe_ids`、`state.used_recipe_ids` 与 `issues`。只捕获异常，或只从最终文本中隐藏非法 ID，都不能满足验收。
+在 Phase 1.5 提交 `d5daf65` 上两条命令均返回 `1`。[Phase 2](phase2.md) 修复后均返回 `0`。查看 T11 的 `events[0].fault`、`state.last_recipe_ids`、`state.used_recipe_ids` 与 `issues`。只捕获异常，或只从最终文本中隐藏非法 ID，都不能满足验收。
 
 ## 本轮交付与验证
 
 - 题单使用 v1 JSONL。保留 Phase 1 历史题单和报告，原始回答、状态和检索调用次数与迁移前一致。D06、D08 明确要求解释无解，D07 必须实际返回符合条件的菜谱。
 - Phase 2 首测按类别分别为意图 14 / 15、状态 17 / 20、工具 6 / 15、端到端 8 / 13。P0 仍有 11 个场景未通过。新增场景和开发集属于构造样例，尚未经过独立人工复核。
-- 在 macOS 的 Python 3.13.9、SQLite 3.51.0 环境中，从干净副本安装并在源码目录外运行 CPU 演示。校验 115 个场景，运行 pytest、基线复核、两个严格回归集及 Phase 2 退化检查。两份严格评测快照均可逐字节复现。GitHub 上的 Ubuntu 双版本运行须等新版工作流推送后验证。
+- 在 macOS 的 Python 3.13.9、SQLite 3.51.0 环境中，从干净副本安装并在源码目录外运行 CPU 演示。校验 115 个场景，运行 pytest、基线复核、两个严格回归集及 Phase 2 退化检查。两份严格评测快照均可逐字节复现。[GitHub Actions 的 Ubuntu 双版本运行](https://github.com/HenryMYC/Agentic-Recipe/actions/runs/49313342329)已通过。
 - 工程测试检查评分器能否识别错误，包含故意提供错误回答的反例。工程测试通过允许业务报告保留真实失败。
 - S14–S17 通过回放器隔离会话和恢复状态，尚未验证服务进程重启、HTTP 请求幂等或并发隔离。T06–T15 中的故障由测试工具注入，没有向外部服务发送请求。未进行真实模型实验或训练。
 - 待开发的 15 个 Skills 场景及 250 个独立留出任务均未计入。本地 [holdout](../evals/datasets/holdout/README.md) 和 [bad_cases](../evals/datasets/bad_cases/README.md) 目录只提交管理规范，原始私有数据默认被忽略。

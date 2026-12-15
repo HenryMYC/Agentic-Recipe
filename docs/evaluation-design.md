@@ -34,7 +34,7 @@ JSONL → Schema 和一致性检查 → Runner → v3 agent_step
 - `--suite fts`、`phase2` 和 `dev` 均查询 24 道演示菜谱。除明确标注注入故障的调用，执行真实 SQLite FTS5。`retrieval_calls` 统计接口调用尝试，`fts_calls` 只统计实际全文查询，`vector_calls` 独立统计。
 - `--mode full --cases ...` 用于自备题单、模型与索引。完整环境配置见 [v3 说明](../src/agentic_recipe/recipe_agent_v3/README.md)。本阶段没有运行模型实验。
 - `--validate` 检查目录与 `split`、全局 ID、题单内模式和数据版本、已有 `group_id` 跨集合冲突。对整段输入进行 Unicode 规范化并忽略空格、标点、大小写，再检查跨集合重复。该检查无法自动发现全部语义近重复，也不覆盖训练数据和索引，须按[标注规范](annotation-guideline.md)人工复核。
-- 题单里允许多个有效结果。`retrieval` 看本轮所有检索事件的候选并集，`output` 看最终回答。`require_evidence` 校验原文完全一致，适用于演示库；外部库可能截断长菜谱，使用该断言前需要约定截断与引用规则。
+- 题单里允许多个有效结果。`retrieval` 看本轮所有检索事件的候选并集，`output` 看最终回答。`require_evidence` 要求本轮搜索命中或显式按 ID 回查，并校验原文完全一致，适用于演示库；外部库可能截断长菜谱，使用该断言前需要约定截断与引用规则。
 
 ## 故障注入
 
@@ -58,7 +58,7 @@ T06 计划第一次超时，第二次正常返回，断言共调用两次并核�
 4. **严格验收**默认使用 `--gate strict`。全部通过返回 `0`，评测失败返回 `1`。参数、数据、配置或输入错误返回 `2`。
 5. **新增退化检查**使用 `--gate no-regressions` 与已复核的快照。逐项比较场景 ID、轮次、阶段、断言及出现次数。异常还会区分类型。一个旧问题修复不能抵消另一个新失败。快照只追踪断言粒度，同一断言内部失败内容的变化仍需阅读报告。留出集禁止使用此门槛。
 
-[CI 工作流](../.github/workflows/ci.yml)对 fixed 与 fts 严格验收，对 phase2 检查新增失败。开发集只参与格式和划分检查。GitHub 的任务摘要包含每组通过数和失败位置，附件保留 JSON 及 Markdown。报告含用户原文和状态，CI 只使用可公开的题单。
+[CI 工作流](../.github/workflows/ci.yml)对 fixed、fts 和 phase2 严格验收，并检查 Phase 2 离线回放的一致性。开发集只参与格式和划分检查。GitHub 的任务摘要包含每组通过数和失败位置，附件保留 JSON 及 Markdown。报告含用户原文和状态，CI 只使用可公开的题单。
 
 ## 快照维护
 
@@ -73,4 +73,4 @@ git diff --no-index evals/baselines/phase2.json outputs/proposed.json
 
 仍有待修复场景时第一条命令会返回 `1` 并写出结果。第二条命令发现差异时也会返回 `1`。修复验证通过后，复核差异并收紧已知失败清单，防止已修复问题在下一次修改中复发。更新快照应独立审阅。CI 不会自行批准新失败。
 
-当前只做代码评分。尚未接入主观质量裁判、HTTP 端到端会话、真实并发、模型 Token 成本和留出集实验。这些能力的开发顺序见[交付清单](roadmap.md)。
+当前只做代码评分。[Phase 2](phase2.md) 已单独验证 HTTP 会话与重复请求。主观质量裁判、并发性能、模型 Token 成本和留出集实验待测。这些能力的开发顺序见[交付清单](roadmap.md)。

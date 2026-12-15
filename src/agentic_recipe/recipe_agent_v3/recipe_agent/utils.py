@@ -158,7 +158,10 @@ def parse_taboos(text: str) -> List[str]:
             continue
         # "我对花生过敏" and "花生过敏" have an object before the cue.
         allergy = re.search(r"对(.+?)过敏", part) or re.match(r"我?(.+?)过敏", part)
-        if allergy and not part.startswith(("过敏", "我过敏")):
+        postfix = re.fullmatch(r"(.+?)(?:我|还是|也)?(?:不吃|不能吃)了?", part)
+        if postfix:
+            obj = postfix[1]
+        elif allergy and not part.startswith(("过敏", "我过敏")):
             obj = allergy[1]
         else:
             cue = re.search(rf"(?:{_RESTRICT.pattern}|过敏(?:原)?(?:是)?)\s*[:：]?\s*(.+)", part)
@@ -168,7 +171,7 @@ def parse_taboos(text: str) -> List[str]:
         obj = re.split(r"请|帮我|给我|推荐|换一个|怎么做|能做什么|做什么菜|家里有", obj)[0]
         for word in _FOOD_LIST.split(obj):
             word = _RESTRICT.sub("", word).strip(" ：:！!。")
-            word = re.sub(r"(相关.*|之类.*|等.*)$", "", word)
+            word = re.sub(r"(相关.*|之类.*|等.*|了)$", "", word)
             if word and word not in {"这个", "这些", "这道", "没有", "无", "重复"} and len(word) <= 16:
                 items.append(word)
     return dedup_keep_order(items)

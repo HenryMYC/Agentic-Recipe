@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import sqlite3
@@ -29,12 +30,18 @@ class RecipeRow:
     steps: list[str]
 
 
-class RecipeSource(Protocol):
+class SearchSource(Protocol):
     """The dialogue engine consumes ranked candidates, independently of the index."""
 
     expand_queries: bool
 
     def search(self, query: str, *, views: set[str], k: int) -> list[dict]: ...
+
+
+class RecipeSource(SearchSource, Protocol):
+    index_version: str
+
+    def references(self, ids: list[int]) -> dict[int, dict]: ...
 
 
 def fuse_ranks(
@@ -65,6 +72,14 @@ class RAGStore:
         self._positional_ids: list[int] | None = None
         if str(db_path) != ":memory:" and not Path(db_path).is_file():
             raise FileNotFoundError(db_path)
+        self.index_version = "demo-v1"
+        if str(db_path) != ":memory:":
+            signature = hashlib.sha256()
+            for path in (db_path, faiss_path, meta_path if faiss_path else None):
+                if path:
+                    stat = Path(path).stat()
+                    signature.update(f"{stat.st_size}:{stat.st_mtime_ns}".encode())
+            self.index_version = signature.hexdigest()[:16]
         self.conn = sqlite3.connect(str(db_path), check_same_thread=False)
         self.conn.row_factory = sqlite3.Row
         if faiss_path is not None:
@@ -150,6 +165,12 @@ class RAGStore:
             for r in rows
         }
 
+    def references(self, ids: list[int]) -> dict[int, dict]:
+        return {
+            rid: {"name": r.dish, "ingredients": r.ingredients, "steps": r.steps}
+            for rid, r in self.fetch_recipes(ids).items()
+        }
+
     def fetch_query_views(self, qv_ids: list[int]) -> dict[int, QueryViewRow]:
         if not qv_ids:
             return {}
@@ -195,7 +216,7 @@ class RAGStore:
 
 
 def retrieve_recipes(
-    store: RecipeSource,
+    store: SearchSource,
     *,
     query: str,
     views: Sequence[str],

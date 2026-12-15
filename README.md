@@ -2,7 +2,7 @@
 
 中文菜谱检索与多轮菜单规划助手。用户可以分几轮补充食材和忌口，临时换菜，或查询某道菜的做法。每道菜都带有可回查的 `recipe_id`，配料和步骤直接取自检索记录。
 
-**[72 秒终端演示](docs/demo/phase1.mp4) · [Phase 1 设计与验收](docs/phase1.md) · [Phase 1.5 评测报告](docs/phase1.5.md) · [技术方案](docs/agent-design.md) · [交付进度](docs/roadmap.md)**
+**[Phase 2 Harness 验收](docs/phase2.md) · [72 秒终端演示](docs/demo/phase1.mp4) · [Phase 1 设计与验收](docs/phase1.md) · [Phase 1.5 评测报告](docs/phase1.5.md) · [技术方案](docs/agent-design.md) · [交付进度](docs/roadmap.md)**
 
 ## 先跑一段对话
 
@@ -52,7 +52,7 @@ recipe-eval --mode fts --report outputs/fts.json
 
 本地有 `47ff1e9` 的 Git 历史时，还可以执行 `python scripts/verify_baseline.py`，直接用旧代码核对修复前的每一轮。普通评测无需历史提交。[CI](.github/workflows/ci.yml) 对这两套题要求全部通过，并上传 JSON 和 Markdown。
 
-## Phase 1.5 · 为下一轮开发准备验收题
+## Phase 1.5 · 冻结回归场景
 
 新增 63 个 Phase 2 场景，首次严格回放通过 **45/63**。另有 30 个开发样例，通过 **21/30**。两组都用于发现待修问题，未经过独立人工复核。[评测工作区](evals/README.md)提供题单、[标注规范](docs/annotation-guideline.md)和[评分规则](docs/evaluation-design.md)。
 
@@ -61,18 +61,37 @@ recipe-eval --suite phase2 --case-id T11 --report outputs/T11.json
 recipe-eval --suite phase2 --report outputs/phase2.json --markdown outputs/phase2.md
 ```
 
-当前严格验收会写出报告并返回 `1`。例如 T11 模拟工具返回一个不存在的菜谱 ID，暴露了菜单提交前缺少来源校验的问题。CI 对 Phase 2 逐轮检查新增失败。已知问题仍在报告中显示，开发集只参与格式和数据划分检查。见[首次验收结果和修复顺序](docs/phase1.5.md)。
+[首次验收](docs/phase1.5.md)中 T11 模拟检索工具返回未知 ID。Phase 2 增加原库回查，拒绝提交该菜单。当前 CI 对 fixed、fts、phase2 均要求全部通过，并重放 Phase 2 逐轮决策。
+
+## Phase 2 · 试试保留、替换和追问
+
+```bash
+agentic-recipe --trace-file outputs/turns.jsonl \
+  -q '有黄瓜、番茄和鸡蛋，不吃花生，两个人吃，推荐两道菜' \
+  -q '保留第一道，第二道换成番茄豆腐汤，也不要蒜' \
+  -q '第二道第几步放盐？'
+```
+
+第一轮得到 `#104` 和 `#106`，第二轮保留 `#104` 并换入 `#107`，第三轮按 ID 回查番茄豆腐汤第 2 步。加上 `--json` 可查看状态版本、菜品位置、缺料、步骤证据和追踪 ID。
+
+在相同演示库上，[Phase 2 回归](docs/reports/phase2.json)通过 **63/63 个场景、121/121 轮**，比[首测](evals/baselines/phase2.json)多通过 18 个场景。固定候选回放的实际 SQLite 查询为 0。[开发集](docs/reports/phase2-dev.json)通过 30/30，已用于调试。独立留出集和完整模型尚未测量。见[执行预算、失败恢复、HTTP 幂等验证与回放命令](docs/phase2.md)。
+
+```bash
+python -m pip install -e '.[api]'
+python -m uvicorn agentic_recipe.recipe_agent_v3.recipe_agent.api:app --host 127.0.0.1 --port 8000 --workers 1
+```
 
 ## 模块和限制
 
 | 入口 | 职责 |
 | --- | --- |
+| [Harness](src/agentic_recipe/recipe_agent_v3/recipe_agent/harness.py) | 共用逐轮入口，隔离状态变更，限制工具调用，校验后提交并生成 Trace |
 | [对话与状态](src/agentic_recipe/recipe_agent_v3/recipe_agent/agent.py) | 先合并本轮限制，再追问、恢复任务、查做法或换菜 |
 | [检索](src/agentic_recipe/recipe_agent_v3/recipe_agent/rag_store.py) | 使用食材和做法两类视图。保留同名候选，按 ID 回取原文 |
 | [忌口过滤](src/agentic_recipe/recipe_agent_v3/recipe_agent/food_filter.py) | 核对菜名、配料和步骤，再对可用候选按菜名去重 |
 | [评测器](src/agentic_recipe/recipe_agent_v3/README_agent_eval.md) | 每段会话独立初始化，记录每轮状态、输出、调用数与失败原因 |
 
-当前 CLI 使用规则和小型词表，支持整轮换菜。菜单可包含库存之外的辅料，忌口匹配不能提供过敏安全保证。指定位置换菜、按步骤追问、完整 Harness、Skills 与 Web 前端仍在[后续计划](docs/roadmap.md)中。
+默认模式使用规则和小型词表，支持整轮换菜、按位置替换、撤销与追问。菜单可包含库存之外的辅料，忌口匹配不能提供过敏安全保证。Skills、完整实验与 Web 前端仍在[后续计划](docs/roadmap.md)中。
 
 ## 可选模型和历史实验
 

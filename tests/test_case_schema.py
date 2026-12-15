@@ -38,7 +38,10 @@ def test_migration_matches_every_recorded_turn(store, suite, old):
                 now["passed"],
             )
             for old_turn, new_turn in zip(previous["turns"], now["turns"], strict=True):
-                assert {k: new_turn[k] for k in old_turn} == old_turn
+                # Phase 2 adds version and undo metadata. Compare every recorded Phase 1 field.
+                recorded = {k: new_turn[k] for k in old_turn}
+                recorded["state"] = {k: new_turn["state"][k] for k in old_turn["state"]}
+                assert recorded == old_turn
 
 
 def test_catalog_includes_both_gate_suites_and_separate_dev_data():

@@ -1,6 +1,6 @@
 # v3 运行入口
 
-从[仓库根目录](../../../README.md)执行以下命令。默认 `fts` 使用内存 SQLite，默认会话互相独立。`main.py` 与 [评测器](README_agent_eval.md) 通过 [runtime.py](recipe_agent/runtime.py) 选择检索和模型依赖，共用 [agent_step](recipe_agent/agent.py)。
+从[仓库根目录](../../../README.md)执行以下命令。默认 `fts` 使用内存 SQLite，默认会话互相独立。`main.py` 与 [评测器](README_agent_eval.md) 通过 [runtime.py](recipe_agent/runtime.py) 选择检索和模型依赖，共用 [run_turn](recipe_agent/harness.py)，保留 [agent_step](recipe_agent/agent.py) 字符串接口。
 
 ```bash
 python -m pip install -e '.[test]'
@@ -28,4 +28,4 @@ agentic-recipe --mode full \
 - 模型目录需含可加载的 tokenizer 和因果语言模型。`--emb-model` 应与建库模型一致，省略时默认 `BAAI/bge-m3`，可能触发下载。
 - SQLite、FAISS 和索引元数据由[同一构建器](../RAG/build_rag_index_sqlite_faiss.py)生成。`recipes`、`query_views` 和 `query_views_fts` 必须存在。不要混用整篇菜谱的向量索引。
 - 旧版下划线参数仍可用。仅指定外部路径时自动选择完整模式，缺少资产会报错。未显式指定模型或路径时，CLI 默认使用演示库。
-- [FastAPI 服务](recipe_agent/api.py)沿用模型运行环境。轻量 CLI 的启动命令和测试无需启动 HTTP。
+- [FastAPI 服务](recipe_agent/api.py)默认运行示例库，可单独安装 `.[api]`。设置 `RECIPE_MODE=full` 或配置模型路径环境变量会切换至完整模式，路径可由 `MODEL_PATH`、`DB_PATH`、`FAISS_PATH`、`META_PATH`、`EMB_MODEL` 覆盖。参见 [HTTP 契约与示例](../../../docs/phase2.md)。

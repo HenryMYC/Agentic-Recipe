@@ -14,8 +14,8 @@ jobs:
       matrix:
         python: ["3.10", "3.13"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python }}
       - name: Install package and pytest
@@ -34,12 +34,16 @@ jobs:
       - name: Run SQLite FTS5 cases
         if: ${{ !cancelled() }}
         run: recipe-eval --suite fts --report outputs/fts.json --markdown outputs/fts.md
-      - name: Detect new Phase 2 failures against the pinned snapshot
+      - name: Require all Phase 2 cases to pass
         if: ${{ !cancelled() }}
         run: >-
-          recipe-eval --suite phase2 --gate no-regressions
-          --baseline evals/baselines/phase2.json
+          recipe-eval --suite phase2 --gate strict
+          --record-candidates outputs/phase2.candidates.json
           --report outputs/phase2.json --markdown outputs/phase2.md
+      - name: Replay Phase 2 without SQLite and verify all decisions
+        run: >-
+          recipe-eval --suite phase2 --replay-candidates outputs/phase2.candidates.json
+          --report outputs/replay.json
       - name: Run unit and integration tests
         if: ${{ !cancelled() }}
         run: python -m pytest -q
@@ -54,7 +58,7 @@ jobs:
           done
       - name: Save per-turn reports
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: dialogue-reports-${{ matrix.python }}
           path: |

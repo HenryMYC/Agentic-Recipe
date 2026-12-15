@@ -1,6 +1,6 @@
 # Agentic Recipe 技术设计
 
-[Phase 1](phase1.md) 和 [Phase 1.5](phase1.5.md) 已完成本地验证，沿用 [v3 对话入口](../src/agentic_recipe/recipe_agent_v3/recipe_agent/agent.py)，基线版本为 `47ff1e9`。本文描述目标架构。Harness、Skills、完整实验和新 HTTP 契约的进度见[交付清单](roadmap.md)。
+[Phase 1](phase1.md)、[Phase 1.5](phase1.5.md) 和 [Phase 2](phase2.md) 已完成轻量路径验证，CLI 与 HTTP 共用 [Harness](../src/agentic_recipe/recipe_agent_v3/recipe_agent/harness.py)，基线版本为 `47ff1e9`。本文描述目标架构。Harness、Skills、完整实验和新 HTTP 契约的进度见[交付清单](roadmap.md)。
 
 核心问题是，在模型和检索候选相同的情况下，显式管理状态、工具执行和结果校验，能否提高小模型处理复杂约束的成功率？增加可复用技能后，收益能否覆盖额外的延迟和 Token 开销？
 
@@ -12,7 +12,7 @@
 | 保留第一道，第二道换一个，也不要蒜 | 先记住新限制，复核第一道，排除旧的第二道，再挑替代项 | 若第一道仍合规，保留其 ID。若也含蒜，指出冲突并澄清。无解时不能放宽限制 |
 | 第二道第几步放盐？ | 按当前菜单位置和索引版本回查替换后的原始菜谱 | 给出具体步骤编号或说明原文未提及。未完成替换时先确认所指菜品 |
 
-**当前进度**　[状态类](../src/agentic_recipe/recipe_agent_v3/recipe_agent/state.py)保存库存、忌口、待办请求和已用 ID。Phase 1 已支持整轮换菜前应用新增忌口。D04 与 D05 两种表达现在均返回拍黄瓜。可对照[原始回放](examples/dialogue-baseline.json)和[修复后的记录](reports/phase1-fixed.json)。上表中的保留指定菜品、按位置追问与人数状态管理在后续阶段实现。
+**当前进度**　[状态类](../src/agentic_recipe/recipe_agent_v3/recipe_agent/state.py)保存库存、忌口、待办请求和已用 ID。Phase 1 已支持整轮换菜前应用新增忌口。D04 与 D05 两种表达现在均返回拍黄瓜。可对照[原始回放](examples/dialogue-baseline.json)和[修复后的记录](reports/phase1-fixed.json)。[Phase 2](phase2.md) 已实现上表中的保留、替换、按位置追问和人数状态管理。
 
 ## 2. 运行架构
 
@@ -46,7 +46,7 @@ Harness   读取快照 → 解析变更 → 更新约束 → 选择任务
 | 上下文管理 | 保留明确限制、当前菜单 ID 和待办任务，依预算裁剪历史与候选摘要 | 对话压缩后仍能记住第一轮忌口 |
 | 状态管理 | 从 DialogueState 提取结构化变更，区分人数与菜数、添加与撤销。使用 session_id、state_version 和请求 ID 管理并发与重放 | 重发同一换菜请求只产生一次变更，不同会话互不影响 |
 | 工具执行 | 注册工具及参数类型，设置超时、可重试错误和调用计数。按 ID 校验返回值 | 参数错误在执行前拦截，未知 ID 不进入菜单 |
-| 执行控制 | 状态机依次解析、澄清、计划、执行、验证、提交。建议起始上限为每轮 6 次工具调用、1 次重规划，超时阈值按压测调整 | 空召回不会无限重试，预算耗尽返回可解释的状态 |
+| 执行控制 | 状态机依次解析、澄清、计划、执行、验证、提交。当前上限为每轮 8 次工具调用，读取超时 5 秒，连接中断或超时可重试一次 | 空召回不会无限重试，预算耗尽返回可解释的状态 |
 | 校验与恢复 | 候选和最终输出均校验。只有软偏好允许降级。限制更新与菜单提交分离，失败保留新限制，标记已失效的菜单项 | 新增忌口后检索失败，下一轮仍遵守新限制 |
 | 可观测性 | 记录 trace_id、技能版本、状态差异、工具耗时、候选 ID、过滤原因、模型调用数和 Token。默认隐藏原始用户文本 | 能按失败阶段回放输入与输出，无需记录模型内部推理 |
 
@@ -122,7 +122,7 @@ skills/meal-planning/
 
 ## 5. HTTP 契约与后续前端
 
-保留 [现有 API](../src/agentic_recipe/recipe_agent_v3/recipe_agent/api.py) 的 `/chat`、`/reset` 和 `/health`，兼容原有 `session_id`、`raw`、`rendered`。建议逐步增加以下响应字段。示例仅描述目标接口。
+保留 [现有 API](../src/agentic_recipe/recipe_agent_v3/recipe_agent/api.py) 的 `/chat`、`/reset` 和 `/health`，兼容原有 `session_id`、`raw`、`rendered`。Phase 2 已增加以下响应字段。下方使用示意 ID，实际请求见[复现命令](phase2.md)。
 
 ```json
 {
