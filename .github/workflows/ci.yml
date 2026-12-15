@@ -53,6 +53,11 @@ jobs:
         run: |
           python scripts/compare_memory.py > outputs/memory-comparison.json
           diff -u docs/reports/phase2.5-comparison.json outputs/memory-comparison.json
+      - name: Check planner results and installed skill resources
+        run: |
+          python scripts/compare_planners.py --repeat 1
+          diff -u docs/reports/phase3-planners.json outputs/planners-snapshot.json
+          agentic-recipe --planner beam --json -q '有黄瓜和鸡蛋，推荐两道菜' -q '番茄炒蛋去掉葱'
       - name: Run unit and integration tests
         if: ${{ !cancelled() }}
         run: python -m pytest -q

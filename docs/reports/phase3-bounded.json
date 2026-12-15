@@ -1,0 +1,1880 @@
+{
+  "mode": "bounded",
+  "summary": {
+    "A": {
+      "total": 28,
+      "passed": 16,
+      "routes": 28,
+      "rejected_constraints": 8,
+      "by_reason": {
+        "constraint": 8,
+        "ok": 12,
+        "empty": 2,
+        "unsupported": 2,
+        "skip": 4
+      },
+      "p95_ms": 188.22,
+      "avg_input": 126.39,
+      "avg_output": 4.64,
+      "avg_calls": 0.86,
+      "avg_tools": 1.96
+    },
+    "B": {
+      "total": 28,
+      "passed": 16,
+      "routes": 28,
+      "rejected_constraints": 8,
+      "by_reason": {
+        "constraint": 8,
+        "ok": 12,
+        "empty": 2,
+        "unsupported": 2,
+        "skip": 4
+      },
+      "p95_ms": 381.3,
+      "avg_input": 512.11,
+      "avg_output": 4.64,
+      "avg_calls": 0.86,
+      "avg_tools": 1.96
+    },
+    "C": {
+      "total": 28,
+      "passed": 14,
+      "routes": 28,
+      "rejected_constraints": 8,
+      "by_reason": {
+        "constraint": 8,
+        "ok": 10,
+        "empty": 2,
+        "duplicate": 1,
+        "unsupported": 3,
+        "skip": 4
+      },
+      "p95_ms": 254.1,
+      "avg_input": 254.96,
+      "avg_output": 4.64,
+      "avg_calls": 0.86,
+      "avg_tools": 1.86
+    },
+    "D": {
+      "total": 28,
+      "passed": 21,
+      "routes": 28,
+      "rejected_constraints": 5,
+      "by_reason": {
+        "ok": 15,
+        "constraint": 5,
+        "empty": 2,
+        "unsupported": 2,
+        "skip": 4
+      },
+      "p95_ms": 257.65,
+      "avg_input": 261.96,
+      "avg_output": 4.64,
+      "avg_calls": 0.86,
+      "avg_tools": 2.68
+    }
+  },
+  "rows": {
+    "A": [
+      {
+        "route": "S",
+        "ids": [
+          105
+        ],
+        "reason": "constraint",
+        "missing": 0,
+        "tools": 1,
+        "ms": 163.55,
+        "input": 131,
+        "output": 4,
+        "calls": 1,
+        "id": "L01",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "S",
+        "ids": [
+          102
+        ],
+        "reason": "constraint",
+        "missing": 0,
+        "tools": 1,
+        "ms": 94.99,
+        "input": 106,
+        "output": 4,
+        "calls": 1,
+        "id": "L02",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "S",
+        "ids": [
+          120
+        ],
+        "reason": "ok",
+        "missing": 0,
+        "tools": 3,
+        "ms": 91.32,
+        "input": 109,
+        "output": 4,
+        "calls": 1,
+        "id": "L03",
+        "passed": true,
+        "correct_route": true
+      },
+      {
+        "route": "S",
+        "ids": [
+          108
+        ],
+        "reason": "ok",
+        "missing": 0,
+        "tools": 3,
+        "ms": 96.19,
+        "input": 101,
+        "output": 4,
+        "calls": 1,
+        "id": "L04",
+        "passed": true,
+        "correct_route": true
+      },
+      {
+        "route": "S",
+        "ids": [
+          117
+        ],
+        "reason": "constraint",
+        "missing": 0,
+        "tools": 1,
+        "ms": 93.11,
+        "input": 112,
+        "output": 4,
+        "calls": 1,
+        "id": "L05",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "S",
+        "ids": [
+          114
+        ],
+        "reason": "ok",
+        "missing": 0,
+        "tools": 3,
+        "ms": 90.43,
+        "input": 106,
+        "output": 4,
+        "calls": 1,
+        "id": "L06",
+        "passed": true,
+        "correct_route": true
+      },
+      {
+        "route": "S",
+        "ids": [
+          122
+        ],
+        "reason": "constraint",
+        "missing": 0,
+        "tools": 1,
+        "ms": 93.06,
+        "input": 106,
+        "output": 4,
+        "calls": 1,
+        "id": "L07",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "S",
+        "ids": [],
+        "reason": "empty",
+        "missing": 0,
+        "tools": 1,
+        "ms": 62.21,
+        "input": 80,
+        "output": 1,
+        "calls": 1,
+        "id": "L08",
+        "passed": true,
+        "correct_route": true
+      },
+      {
+        "route": "P",
+        "ids": [
+          101,
+          102
+        ],
+        "reason": "ok",
+        "missing": 4,
+        "tools": 3,
+        "ms": 179.35,
+        "input": 286,
+        "output": 8,
+        "calls": 1,
+        "id": "L09",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "P",
+        "ids": [
+          114,
+          115
+        ],
+        "reason": "ok",
+        "missing": 2,
+        "tools": 3,
+        "ms": 154.4,
+        "input": 199,
+        "output": 8,
+        "calls": 1,
+        "id": "L10",
+        "passed": true,
+        "correct_route": true
+      },
+      {
+        "route": "P",
+        "ids": [
+          121,
+          120
+        ],
+        "reason": "constraint",
+        "missing": 0,
+        "tools": 1,
+        "ms": 188.22,
+        "input": 308,
+        "output": 8,
+        "calls": 1,
+        "id": "L11",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "P",
+        "ids": [
+          113,
+          107,
+          106
+        ],
+        "reason": "ok",
+        "missing": 5,
+        "tools": 3,
+        "ms": 173.91,
+        "input": 220,
+        "output": 12,
+        "calls": 1,
+        "id": "L12",
+        "passed": true,
+        "correct_route": true
+      },
+      {
+        "route": "P",
+        "ids": [
+          117,
+          118
+        ],
+        "reason": "constraint",
+        "missing": 0,
+        "tools": 1,
+        "ms": 142.75,
+        "input": 188,
+        "output": 8,
+        "calls": 1,
+        "id": "L13",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "P",
+        "ids": [],
+        "reason": "empty",
+        "missing": 0,
+        "tools": 1,
+        "ms": 75.75,
+        "input": 105,
+        "output": 1,
+        "calls": 1,
+        "id": "L14",
+        "passed": true,
+        "correct_route": true
+      },
+      {
+        "route": "P",
+        "ids": [
+          101,
+          102,
+          103
+        ],
+        "reason": "constraint",
+        "missing": 0,
+        "tools": 1,
+        "ms": 160.59,
+        "input": 182,
+        "output": 12,
+        "calls": 1,
+        "id": "L15",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "P",
+        "ids": [
+          104,
+          106,
+          108
+        ],
+        "reason": "ok",
+        "missing": 5,
+        "tools": 3,
+        "ms": 215.6,
+        "input": 317,
+        "output": 12,
+        "calls": 1,
+        "id": "L16",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "E",
+        "ids": [
+          102
+        ],
+        "reason": "ok",
+        "missing": 0,
+        "tools": 4,
+        "ms": 97.68,
+        "input": 107,
+        "output": 4,
+        "calls": 1,
+        "id": "L17",
+        "passed": true,
+        "correct_route": true
+      },
+      {
+        "route": "E",
+        "ids": [
+          105
+        ],
+        "reason": "ok",
+        "missing": 0,
+        "tools": 4,
+        "ms": 104.55,
+        "input": 130,
+        "output": 4,
+        "calls": 1,
+        "id": "L18",
+        "passed": true,
+        "correct_route": true
+      },
+      {
+        "route": "E",
+        "ids": [
+          122
+        ],
+        "reason": "ok",
+        "missing": 0,
+        "tools": 4,
+        "ms": 92.16,
+        "input": 107,
+        "output": 4,
+        "calls": 1,
+        "id": "L19",
+        "passed": true,
+        "correct_route": true
+      },
+      {
+        "route": "E",
+        "ids": [
+          101
+        ],
+        "reason": "ok",
+        "missing": 0,
+        "tools": 4,
+        "ms": 93.21,
+        "input": 105,
+        "output": 4,
+        "calls": 1,
+        "id": "L20",
+        "passed": true,
+        "correct_route": true
+      },
+      {
+        "route": "E",
+        "ids": [
+          102
+        ],
+        "reason": "constraint",
+        "missing": 0,
+        "tools": 3,
+        "ms": 95.08,
+        "input": 109,
+        "output": 4,
+        "calls": 1,
+        "id": "L21",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "E",
+        "ids": [
+          108
+        ],
+        "reason": "unsupported",
+        "missing": 0,
+        "tools": 1,
+        "ms": 96.73,
+        "input": 103,
+        "output": 4,
+        "calls": 1,
+        "id": "L22",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "E",
+        "ids": [
+          121
+        ],
+        "reason": "ok",
+        "missing": 0,
+        "tools": 4,
+        "ms": 93.7,
+        "input": 110,
+        "output": 4,
+        "calls": 1,
+        "id": "L23",
+        "passed": true,
+        "correct_route": true
+      },
+      {
+        "route": "E",
+        "ids": [
+          120
+        ],
+        "reason": "unsupported",
+        "missing": 0,
+        "tools": 1,
+        "ms": 97.62,
+        "input": 112,
+        "output": 4,
+        "calls": 1,
+        "id": "L24",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "N",
+        "ids": [],
+        "reason": "skip",
+        "missing": 0,
+        "tools": 0,
+        "ms": 0.09,
+        "input": 0,
+        "output": 0,
+        "calls": 0,
+        "id": "L25",
+        "passed": true,
+        "correct_route": true
+      },
+      {
+        "route": "N",
+        "ids": [],
+        "reason": "skip",
+        "missing": 0,
+        "tools": 0,
+        "ms": 0.02,
+        "input": 0,
+        "output": 0,
+        "calls": 0,
+        "id": "L26",
+        "passed": true,
+        "correct_route": true
+      },
+      {
+        "route": "N",
+        "ids": [],
+        "reason": "skip",
+        "missing": 0,
+        "tools": 0,
+        "ms": 0.02,
+        "input": 0,
+        "output": 0,
+        "calls": 0,
+        "id": "L27",
+        "passed": true,
+        "correct_route": true
+      },
+      {
+        "route": "N",
+        "ids": [],
+        "reason": "skip",
+        "missing": 0,
+        "tools": 0,
+        "ms": 0.02,
+        "input": 0,
+        "output": 0,
+        "calls": 0,
+        "id": "L28",
+        "passed": true,
+        "correct_route": true
+      }
+    ],
+    "B": [
+      {
+        "route": "S",
+        "ids": [
+          105
+        ],
+        "reason": "constraint",
+        "missing": 0,
+        "tools": 1,
+        "ms": 292.52,
+        "input": 581,
+        "output": 4,
+        "calls": 1,
+        "id": "L01",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "S",
+        "ids": [
+          102
+        ],
+        "reason": "constraint",
+        "missing": 0,
+        "tools": 1,
+        "ms": 276.31,
+        "input": 556,
+        "output": 4,
+        "calls": 1,
+        "id": "L02",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "S",
+        "ids": [
+          120
+        ],
+        "reason": "ok",
+        "missing": 0,
+        "tools": 3,
+        "ms": 275.58,
+        "input": 559,
+        "output": 4,
+        "calls": 1,
+        "id": "L03",
+        "passed": true,
+        "correct_route": true
+      },
+      {
+        "route": "S",
+        "ids": [
+          108
+        ],
+        "reason": "ok",
+        "missing": 0,
+        "tools": 3,
+        "ms": 276.86,
+        "input": 551,
+        "output": 4,
+        "calls": 1,
+        "id": "L04",
+        "passed": true,
+        "correct_route": true
+      },
+      {
+        "route": "S",
+        "ids": [
+          117
+        ],
+        "reason": "constraint",
+        "missing": 0,
+        "tools": 1,
+        "ms": 271.91,
+        "input": 562,
+        "output": 4,
+        "calls": 1,
+        "id": "L05",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "S",
+        "ids": [
+          114
+        ],
+        "reason": "ok",
+        "missing": 0,
+        "tools": 3,
+        "ms": 278.12,
+        "input": 556,
+        "output": 4,
+        "calls": 1,
+        "id": "L06",
+        "passed": true,
+        "correct_route": true
+      },
+      {
+        "route": "S",
+        "ids": [
+          122
+        ],
+        "reason": "constraint",
+        "missing": 0,
+        "tools": 1,
+        "ms": 278.3,
+        "input": 556,
+        "output": 4,
+        "calls": 1,
+        "id": "L07",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "S",
+        "ids": [],
+        "reason": "empty",
+        "missing": 0,
+        "tools": 1,
+        "ms": 243.39,
+        "input": 530,
+        "output": 1,
+        "calls": 1,
+        "id": "L08",
+        "passed": true,
+        "correct_route": true
+      },
+      {
+        "route": "P",
+        "ids": [
+          104,
+          105
+        ],
+        "reason": "ok",
+        "missing": 3,
+        "tools": 3,
+        "ms": 366.99,
+        "input": 736,
+        "output": 8,
+        "calls": 1,
+        "id": "L09",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "P",
+        "ids": [
+          114,
+          115
+        ],
+        "reason": "ok",
+        "missing": 2,
+        "tools": 3,
+        "ms": 335.15,
+        "input": 649,
+        "output": 8,
+        "calls": 1,
+        "id": "L10",
+        "passed": true,
+        "correct_route": true
+      },
+      {
+        "route": "P",
+        "ids": [
+          121,
+          120
+        ],
+        "reason": "constraint",
+        "missing": 0,
+        "tools": 1,
+        "ms": 381.3,
+        "input": 758,
+        "output": 8,
+        "calls": 1,
+        "id": "L11",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "P",
+        "ids": [
+          113,
+          107,
+          106
+        ],
+        "reason": "ok",
+        "missing": 5,
+        "tools": 3,
+        "ms": 361.72,
+        "input": 670,
+        "output": 12,
+        "calls": 1,
+        "id": "L12",
+        "passed": true,
+        "correct_route": true
+      },
+      {
+        "route": "P",
+        "ids": [
+          117,
+          118
+        ],
+        "reason": "constraint",
+        "missing": 0,
+        "tools": 1,
+        "ms": 330.29,
+        "input": 638,
+        "output": 8,
+        "calls": 1,
+        "id": "L13",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "P",
+        "ids": [],
+        "reason": "empty",
+        "missing": 0,
+        "tools": 1,
+        "ms": 258.66,
+        "input": 555,
+        "output": 1,
+        "calls": 1,
+        "id": "L14",
+        "passed": true,
+        "correct_route": true
+      },
+      {
+        "route": "P",
+        "ids": [
+          101,
+          102,
+          103
+        ],
+        "reason": "constraint",
+        "missing": 0,
+        "tools": 1,
+        "ms": 352.39,
+        "input": 632,
+        "output": 12,
+        "calls": 1,
+        "id": "L15",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "P",
+        "ids": [
+          110,
+          115,
+          104
+        ],
+        "reason": "ok",
+        "missing": 5,
+        "tools": 3,
+        "ms": 417.33,
+        "input": 767,
+        "output": 12,
+        "calls": 1,
+        "id": "L16",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "E",
+        "ids": [
+          102
+        ],
+        "reason": "ok",
+        "missing": 0,
+        "tools": 4,
+        "ms": 278.61,
+        "input": 557,
+        "output": 4,
+        "calls": 1,
+        "id": "L17",
+        "passed": true,
+        "correct_route": true
+      },
+      {
+        "route": "E",
+        "ids": [
+          105
+        ],
+        "reason": "ok",
+        "missing": 0,
+        "tools": 4,
+        "ms": 287.01,
+        "input": 580,
+        "output": 4,
+        "calls": 1,
+        "id": "L18",
+        "passed": true,
+        "correct_route": true
+      },
+      {
+        "route": "E",
+        "ids": [
+          122
+        ],
+        "reason": "ok",
+        "missing": 0,
+        "tools": 4,
+        "ms": 275.53,
+        "input": 557,
+        "output": 4,
+        "calls": 1,
+        "id": "L19",
+        "passed": true,
+        "correct_route": true
+      },
+      {
+        "route": "E",
+        "ids": [
+          101
+        ],
+        "reason": "ok",
+        "missing": 0,
+        "tools": 4,
+        "ms": 275.13,
+        "input": 555,
+        "output": 4,
+        "calls": 1,
+        "id": "L20",
+        "passed": true,
+        "correct_route": true
+      },
+      {
+        "route": "E",
+        "ids": [
+          102
+        ],
+        "reason": "constraint",
+        "missing": 0,
+        "tools": 3,
+        "ms": 275.63,
+        "input": 559,
+        "output": 4,
+        "calls": 1,
+        "id": "L21",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "E",
+        "ids": [
+          108
+        ],
+        "reason": "unsupported",
+        "missing": 0,
+        "tools": 1,
+        "ms": 274.89,
+        "input": 553,
+        "output": 4,
+        "calls": 1,
+        "id": "L22",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "E",
+        "ids": [
+          121
+        ],
+        "reason": "ok",
+        "missing": 0,
+        "tools": 4,
+        "ms": 273.07,
+        "input": 560,
+        "output": 4,
+        "calls": 1,
+        "id": "L23",
+        "passed": true,
+        "correct_route": true
+      },
+      {
+        "route": "E",
+        "ids": [
+          120
+        ],
+        "reason": "unsupported",
+        "missing": 0,
+        "tools": 1,
+        "ms": 277.65,
+        "input": 562,
+        "output": 4,
+        "calls": 1,
+        "id": "L24",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "N",
+        "ids": [],
+        "reason": "skip",
+        "missing": 0,
+        "tools": 0,
+        "ms": 0.03,
+        "input": 0,
+        "output": 0,
+        "calls": 0,
+        "id": "L25",
+        "passed": true,
+        "correct_route": true
+      },
+      {
+        "route": "N",
+        "ids": [],
+        "reason": "skip",
+        "missing": 0,
+        "tools": 0,
+        "ms": 0.02,
+        "input": 0,
+        "output": 0,
+        "calls": 0,
+        "id": "L26",
+        "passed": true,
+        "correct_route": true
+      },
+      {
+        "route": "N",
+        "ids": [],
+        "reason": "skip",
+        "missing": 0,
+        "tools": 0,
+        "ms": 0.02,
+        "input": 0,
+        "output": 0,
+        "calls": 0,
+        "id": "L27",
+        "passed": true,
+        "correct_route": true
+      },
+      {
+        "route": "N",
+        "ids": [],
+        "reason": "skip",
+        "missing": 0,
+        "tools": 0,
+        "ms": 0.02,
+        "input": 0,
+        "output": 0,
+        "calls": 0,
+        "id": "L28",
+        "passed": true,
+        "correct_route": true
+      }
+    ],
+    "C": [
+      {
+        "route": "S",
+        "ids": [
+          105
+        ],
+        "reason": "constraint",
+        "missing": 0,
+        "tools": 1,
+        "ms": 152.96,
+        "input": 278,
+        "output": 4,
+        "calls": 1,
+        "id": "L01",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "S",
+        "ids": [
+          102
+        ],
+        "reason": "constraint",
+        "missing": 0,
+        "tools": 1,
+        "ms": 143.68,
+        "input": 253,
+        "output": 4,
+        "calls": 1,
+        "id": "L02",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "S",
+        "ids": [
+          120
+        ],
+        "reason": "ok",
+        "missing": 0,
+        "tools": 3,
+        "ms": 151.65,
+        "input": 256,
+        "output": 4,
+        "calls": 1,
+        "id": "L03",
+        "passed": true,
+        "correct_route": true
+      },
+      {
+        "route": "S",
+        "ids": [
+          108
+        ],
+        "reason": "ok",
+        "missing": 0,
+        "tools": 3,
+        "ms": 141.84,
+        "input": 248,
+        "output": 4,
+        "calls": 1,
+        "id": "L04",
+        "passed": true,
+        "correct_route": true
+      },
+      {
+        "route": "S",
+        "ids": [
+          117
+        ],
+        "reason": "constraint",
+        "missing": 0,
+        "tools": 1,
+        "ms": 150.82,
+        "input": 259,
+        "output": 4,
+        "calls": 1,
+        "id": "L05",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "S",
+        "ids": [
+          114
+        ],
+        "reason": "ok",
+        "missing": 0,
+        "tools": 3,
+        "ms": 143.88,
+        "input": 253,
+        "output": 4,
+        "calls": 1,
+        "id": "L06",
+        "passed": true,
+        "correct_route": true
+      },
+      {
+        "route": "S",
+        "ids": [
+          122
+        ],
+        "reason": "constraint",
+        "missing": 0,
+        "tools": 1,
+        "ms": 146.71,
+        "input": 253,
+        "output": 4,
+        "calls": 1,
+        "id": "L07",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "S",
+        "ids": [],
+        "reason": "empty",
+        "missing": 0,
+        "tools": 1,
+        "ms": 126.96,
+        "input": 227,
+        "output": 1,
+        "calls": 1,
+        "id": "L08",
+        "passed": true,
+        "correct_route": true
+      },
+      {
+        "route": "P",
+        "ids": [
+          104,
+          105
+        ],
+        "reason": "ok",
+        "missing": 3,
+        "tools": 3,
+        "ms": 239.79,
+        "input": 443,
+        "output": 8,
+        "calls": 1,
+        "id": "L09",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "P",
+        "ids": [
+          110,
+          115
+        ],
+        "reason": "ok",
+        "missing": 4,
+        "tools": 3,
+        "ms": 215.13,
+        "input": 356,
+        "output": 8,
+        "calls": 1,
+        "id": "L10",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "P",
+        "ids": [
+          121,
+          120
+        ],
+        "reason": "constraint",
+        "missing": 0,
+        "tools": 1,
+        "ms": 254.1,
+        "input": 465,
+        "output": 8,
+        "calls": 1,
+        "id": "L11",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "P",
+        "ids": [
+          113,
+          107,
+          106
+        ],
+        "reason": "ok",
+        "missing": 5,
+        "tools": 3,
+        "ms": 242.87,
+        "input": 377,
+        "output": 12,
+        "calls": 1,
+        "id": "L12",
+        "passed": true,
+        "correct_route": true
+      },
+      {
+        "route": "P",
+        "ids": [
+          117,
+          118
+        ],
+        "reason": "constraint",
+        "missing": 0,
+        "tools": 1,
+        "ms": 206.79,
+        "input": 345,
+        "output": 8,
+        "calls": 1,
+        "id": "L13",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "P",
+        "ids": [],
+        "reason": "empty",
+        "missing": 0,
+        "tools": 1,
+        "ms": 139.41,
+        "input": 262,
+        "output": 1,
+        "calls": 1,
+        "id": "L14",
+        "passed": true,
+        "correct_route": true
+      },
+      {
+        "route": "P",
+        "ids": [
+          101,
+          102,
+          103
+        ],
+        "reason": "constraint",
+        "missing": 0,
+        "tools": 1,
+        "ms": 230.69,
+        "input": 339,
+        "output": 12,
+        "calls": 1,
+        "id": "L15",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "P",
+        "ids": [
+          105,
+          106,
+          108
+        ],
+        "reason": "duplicate",
+        "missing": 0,
+        "tools": 3,
+        "ms": 284.02,
+        "input": 474,
+        "output": 12,
+        "calls": 1,
+        "id": "L16",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "E",
+        "ids": [
+          102
+        ],
+        "reason": "ok",
+        "missing": 0,
+        "tools": 4,
+        "ms": 153.14,
+        "input": 253,
+        "output": 4,
+        "calls": 1,
+        "id": "L17",
+        "passed": true,
+        "correct_route": true
+      },
+      {
+        "route": "E",
+        "ids": [
+          106
+        ],
+        "reason": "unsupported",
+        "missing": 0,
+        "tools": 1,
+        "ms": 156.9,
+        "input": 276,
+        "output": 4,
+        "calls": 1,
+        "id": "L18",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "E",
+        "ids": [
+          122
+        ],
+        "reason": "ok",
+        "missing": 0,
+        "tools": 4,
+        "ms": 152.48,
+        "input": 253,
+        "output": 4,
+        "calls": 1,
+        "id": "L19",
+        "passed": true,
+        "correct_route": true
+      },
+      {
+        "route": "E",
+        "ids": [
+          101
+        ],
+        "reason": "ok",
+        "missing": 0,
+        "tools": 4,
+        "ms": 143.04,
+        "input": 251,
+        "output": 4,
+        "calls": 1,
+        "id": "L20",
+        "passed": true,
+        "correct_route": true
+      },
+      {
+        "route": "E",
+        "ids": [
+          102
+        ],
+        "reason": "constraint",
+        "missing": 0,
+        "tools": 3,
+        "ms": 150.59,
+        "input": 255,
+        "output": 4,
+        "calls": 1,
+        "id": "L21",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "E",
+        "ids": [
+          108
+        ],
+        "reason": "unsupported",
+        "missing": 0,
+        "tools": 1,
+        "ms": 142.81,
+        "input": 249,
+        "output": 4,
+        "calls": 1,
+        "id": "L22",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "E",
+        "ids": [
+          121
+        ],
+        "reason": "ok",
+        "missing": 0,
+        "tools": 4,
+        "ms": 151.01,
+        "input": 256,
+        "output": 4,
+        "calls": 1,
+        "id": "L23",
+        "passed": true,
+        "correct_route": true
+      },
+      {
+        "route": "E",
+        "ids": [
+          120
+        ],
+        "reason": "unsupported",
+        "missing": 0,
+        "tools": 1,
+        "ms": 154.75,
+        "input": 258,
+        "output": 4,
+        "calls": 1,
+        "id": "L24",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "N",
+        "ids": [],
+        "reason": "skip",
+        "missing": 0,
+        "tools": 0,
+        "ms": 0.02,
+        "input": 0,
+        "output": 0,
+        "calls": 0,
+        "id": "L25",
+        "passed": true,
+        "correct_route": true
+      },
+      {
+        "route": "N",
+        "ids": [],
+        "reason": "skip",
+        "missing": 0,
+        "tools": 0,
+        "ms": 0.02,
+        "input": 0,
+        "output": 0,
+        "calls": 0,
+        "id": "L26",
+        "passed": true,
+        "correct_route": true
+      },
+      {
+        "route": "N",
+        "ids": [],
+        "reason": "skip",
+        "missing": 0,
+        "tools": 0,
+        "ms": 0.02,
+        "input": 0,
+        "output": 0,
+        "calls": 0,
+        "id": "L27",
+        "passed": true,
+        "correct_route": true
+      },
+      {
+        "route": "N",
+        "ids": [],
+        "reason": "skip",
+        "missing": 0,
+        "tools": 0,
+        "ms": 0.02,
+        "input": 0,
+        "output": 0,
+        "calls": 0,
+        "id": "L28",
+        "passed": true,
+        "correct_route": true
+      }
+    ],
+    "D": [
+      {
+        "route": "S",
+        "ids": [
+          106
+        ],
+        "reason": "ok",
+        "missing": 0,
+        "tools": 3,
+        "ms": 154.42,
+        "input": 286,
+        "output": 4,
+        "calls": 1,
+        "id": "L01",
+        "passed": true,
+        "correct_route": true
+      },
+      {
+        "route": "S",
+        "ids": [
+          102
+        ],
+        "reason": "constraint",
+        "missing": 0,
+        "tools": 1,
+        "ms": 145.4,
+        "input": 257,
+        "output": 4,
+        "calls": 1,
+        "id": "L02",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "S",
+        "ids": [
+          120
+        ],
+        "reason": "ok",
+        "missing": 0,
+        "tools": 3,
+        "ms": 155.22,
+        "input": 264,
+        "output": 4,
+        "calls": 1,
+        "id": "L03",
+        "passed": true,
+        "correct_route": true
+      },
+      {
+        "route": "S",
+        "ids": [
+          108
+        ],
+        "reason": "ok",
+        "missing": 0,
+        "tools": 3,
+        "ms": 144.67,
+        "input": 256,
+        "output": 4,
+        "calls": 1,
+        "id": "L04",
+        "passed": true,
+        "correct_route": true
+      },
+      {
+        "route": "S",
+        "ids": [
+          117
+        ],
+        "reason": "constraint",
+        "missing": 0,
+        "tools": 1,
+        "ms": 150.57,
+        "input": 263,
+        "output": 4,
+        "calls": 1,
+        "id": "L05",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "S",
+        "ids": [
+          114
+        ],
+        "reason": "ok",
+        "missing": 0,
+        "tools": 3,
+        "ms": 150.71,
+        "input": 261,
+        "output": 4,
+        "calls": 1,
+        "id": "L06",
+        "passed": true,
+        "correct_route": true
+      },
+      {
+        "route": "S",
+        "ids": [
+          122
+        ],
+        "reason": "constraint",
+        "missing": 0,
+        "tools": 1,
+        "ms": 147.5,
+        "input": 257,
+        "output": 4,
+        "calls": 1,
+        "id": "L07",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "S",
+        "ids": [],
+        "reason": "empty",
+        "missing": 0,
+        "tools": 1,
+        "ms": 126.52,
+        "input": 231,
+        "output": 1,
+        "calls": 1,
+        "id": "L08",
+        "passed": true,
+        "correct_route": true
+      },
+      {
+        "route": "P",
+        "ids": [
+          106,
+          104
+        ],
+        "reason": "ok",
+        "missing": 2,
+        "tools": 3,
+        "ms": 257.37,
+        "input": 456,
+        "output": 8,
+        "calls": 1,
+        "id": "L09",
+        "passed": true,
+        "correct_route": true
+      },
+      {
+        "route": "P",
+        "ids": [
+          114,
+          115
+        ],
+        "reason": "ok",
+        "missing": 2,
+        "tools": 3,
+        "ms": 216.95,
+        "input": 369,
+        "output": 8,
+        "calls": 1,
+        "id": "L10",
+        "passed": true,
+        "correct_route": true
+      },
+      {
+        "route": "P",
+        "ids": [
+          120,
+          109
+        ],
+        "reason": "ok",
+        "missing": 4,
+        "tools": 3,
+        "ms": 257.65,
+        "input": 478,
+        "output": 8,
+        "calls": 1,
+        "id": "L11",
+        "passed": true,
+        "correct_route": true
+      },
+      {
+        "route": "P",
+        "ids": [
+          113,
+          107,
+          106
+        ],
+        "reason": "ok",
+        "missing": 5,
+        "tools": 3,
+        "ms": 253.82,
+        "input": 395,
+        "output": 12,
+        "calls": 1,
+        "id": "L12",
+        "passed": true,
+        "correct_route": true
+      },
+      {
+        "route": "P",
+        "ids": [
+          119,
+          118
+        ],
+        "reason": "ok",
+        "missing": 5,
+        "tools": 3,
+        "ms": 215.01,
+        "input": 358,
+        "output": 8,
+        "calls": 1,
+        "id": "L13",
+        "passed": true,
+        "correct_route": true
+      },
+      {
+        "route": "P",
+        "ids": [],
+        "reason": "empty",
+        "missing": 0,
+        "tools": 1,
+        "ms": 137.95,
+        "input": 266,
+        "output": 1,
+        "calls": 1,
+        "id": "L14",
+        "passed": true,
+        "correct_route": true
+      },
+      {
+        "route": "P",
+        "ids": [
+          101,
+          102,
+          103
+        ],
+        "reason": "constraint",
+        "missing": 0,
+        "tools": 1,
+        "ms": 226.83,
+        "input": 343,
+        "output": 12,
+        "calls": 1,
+        "id": "L15",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "P",
+        "ids": [
+          110,
+          104,
+          106
+        ],
+        "reason": "ok",
+        "missing": 4,
+        "tools": 3,
+        "ms": 294.23,
+        "input": 492,
+        "output": 12,
+        "calls": 1,
+        "id": "L16",
+        "passed": true,
+        "correct_route": true
+      },
+      {
+        "route": "E",
+        "ids": [
+          102
+        ],
+        "reason": "ok",
+        "missing": 0,
+        "tools": 6,
+        "ms": 155.84,
+        "input": 261,
+        "output": 4,
+        "calls": 1,
+        "id": "L17",
+        "passed": true,
+        "correct_route": true
+      },
+      {
+        "route": "E",
+        "ids": [
+          105
+        ],
+        "reason": "ok",
+        "missing": 0,
+        "tools": 6,
+        "ms": 155.08,
+        "input": 284,
+        "output": 4,
+        "calls": 1,
+        "id": "L18",
+        "passed": true,
+        "correct_route": true
+      },
+      {
+        "route": "E",
+        "ids": [
+          122
+        ],
+        "reason": "ok",
+        "missing": 0,
+        "tools": 6,
+        "ms": 159.23,
+        "input": 261,
+        "output": 4,
+        "calls": 1,
+        "id": "L19",
+        "passed": true,
+        "correct_route": true
+      },
+      {
+        "route": "E",
+        "ids": [
+          101
+        ],
+        "reason": "ok",
+        "missing": 0,
+        "tools": 6,
+        "ms": 153.73,
+        "input": 259,
+        "output": 4,
+        "calls": 1,
+        "id": "L20",
+        "passed": true,
+        "correct_route": true
+      },
+      {
+        "route": "E",
+        "ids": [
+          102
+        ],
+        "reason": "constraint",
+        "missing": 0,
+        "tools": 5,
+        "ms": 152.78,
+        "input": 259,
+        "output": 4,
+        "calls": 1,
+        "id": "L21",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "E",
+        "ids": [
+          108
+        ],
+        "reason": "unsupported",
+        "missing": 0,
+        "tools": 2,
+        "ms": 145.26,
+        "input": 253,
+        "output": 4,
+        "calls": 1,
+        "id": "L22",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "E",
+        "ids": [
+          121
+        ],
+        "reason": "ok",
+        "missing": 0,
+        "tools": 6,
+        "ms": 156.75,
+        "input": 264,
+        "output": 4,
+        "calls": 1,
+        "id": "L23",
+        "passed": true,
+        "correct_route": true
+      },
+      {
+        "route": "E",
+        "ids": [
+          120
+        ],
+        "reason": "unsupported",
+        "missing": 0,
+        "tools": 2,
+        "ms": 152.47,
+        "input": 262,
+        "output": 4,
+        "calls": 1,
+        "id": "L24",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "N",
+        "ids": [],
+        "reason": "skip",
+        "missing": 0,
+        "tools": 0,
+        "ms": 0.02,
+        "input": 0,
+        "output": 0,
+        "calls": 0,
+        "id": "L25",
+        "passed": true,
+        "correct_route": true
+      },
+      {
+        "route": "N",
+        "ids": [],
+        "reason": "skip",
+        "missing": 0,
+        "tools": 0,
+        "ms": 0.02,
+        "input": 0,
+        "output": 0,
+        "calls": 0,
+        "id": "L26",
+        "passed": true,
+        "correct_route": true
+      },
+      {
+        "route": "N",
+        "ids": [],
+        "reason": "skip",
+        "missing": 0,
+        "tools": 0,
+        "ms": 0.02,
+        "input": 0,
+        "output": 0,
+        "calls": 0,
+        "id": "L27",
+        "passed": true,
+        "correct_route": true
+      },
+      {
+        "route": "N",
+        "ids": [],
+        "reason": "skip",
+        "missing": 0,
+        "tools": 0,
+        "ms": 0.03,
+        "input": 0,
+        "output": 0,
+        "calls": 0,
+        "id": "L28",
+        "passed": true,
+        "correct_route": true
+      }
+    ]
+  },
+  "packages": {
+    "mlx": "0.32.5",
+    "mlx-lm": "0.32.2",
+    "transformers": "5.27.1"
+  },
+  "data_sha256": "58270b975ef0bf90e2508877cfeb59c428b8d4c461632177cc23d704048a0434",
+  "model_sha256": "392e8d466d56100ada00eb82031fb854297fc9e389b7d303eba3af114e87bce2",
+  "prompts_sha256": "350e9561d618ea84ede1cf93f96637a2567be6dbdfc8cc224035d4b9cc8ee809"
+}
