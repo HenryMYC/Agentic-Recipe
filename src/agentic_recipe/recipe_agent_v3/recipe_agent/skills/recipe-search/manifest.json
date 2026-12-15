@@ -1,0 +1,17 @@
+{
+  "name": "recipe-search",
+  "version": "1.0.0",
+  "description": "查指定菜名的做法或按库存召回原始候选。单独追问当前菜的步骤时直接回查。",
+  "intents": [
+    "how_to",
+    "search",
+    "health"
+  ],
+  "tools": [
+    "search_recipes",
+    "get_recipe"
+  ],
+  "requires": [],
+  "input": "query, views, excluded_ids, k",
+  "output": "ranked recipe records"
+}

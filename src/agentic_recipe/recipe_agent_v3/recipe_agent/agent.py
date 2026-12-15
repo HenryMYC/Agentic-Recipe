@@ -5,9 +5,9 @@ from __future__ import annotations
 import json
 import logging
 from dataclasses import dataclass, field
-from typing import Any, Callable, Dict, List, Optional, Sequence, Set, Tuple
+from typing import Any, Callable, Dict, List, Optional, Set
 
-from .food_filter import canonical_food, filter_candidates_by_taboos
+from .food_filter import canonical_food
 from .llm import LLMConfig, llm_router, llm_select_recipes
 from .context import (
     StateDelta,
@@ -23,7 +23,7 @@ from .context import (
     is_swap,
     router_context,
 )
-from .rag_store import compact_candidates_for_selector, retrieve_recipes
+from .rag_store import compact_candidates_for_selector
 from .tools import ToolRuntime
 from .state import DialogueState
 from .utils import (
@@ -39,153 +39,14 @@ logger = logging.getLogger(__name__)
 _ALLOWED_INTENTS = {"menu", "how_to", "health", "rag_qa", "provide_info", "chitchat", "other"}
 
 
-# =============================================================================
-# Retrieval helpers
-# =============================================================================
+def pick_diverse_menu(cands, pantry, *, n):
+    """Historical Python API."""
+    from .skills import Skills
+
+    with Skills().use("menu") as planner:
+        return planner.pick_diverse_menu(cands, pantry, n=n)
 
 
-def _merge_candidates_by_recipe_id(groups: Sequence[List[Dict[str, Any]]], k: int) -> List[Dict[str, Any]]:
-    """
-    Merge multiple retrieve_recipes outputs.
-    Keep the best score per recipe_id, preserve descending score order.
-    """
-    best: Dict[int, Dict[str, Any]] = {}
-    for cands in groups:
-        for c in cands:
-            try:
-                rid = int(c.get("recipe_id"))
-            except Exception:
-                continue
-            prev = best.get(rid)
-            if prev is None or float(c.get("score", 0.0)) > float(prev.get("score", 0.0)):
-                best[rid] = c
-
-    out = sorted(best.values(), key=lambda x: float(x.get("score", 0.0)), reverse=True)
-    return out[: int(k)]
-
-
-def retrieve_multi(
-    store: ToolRuntime,
-    *,
-    queries: Sequence[str],
-    views: Sequence[str],
-    k: int,
-    exclude_recipe_ids: Set[int],
-) -> List[Dict[str, Any]]:
-    groups: List[List[Dict[str, Any]]] = []
-    for q in queries:
-        qq = (q or "").strip()
-        if not qq:
-            continue
-        groups.append(
-            retrieve_recipes(
-                store, query=qq, views=views, k=k, exclude_recipe_ids=exclude_recipe_ids, dedupe_dish=False
-            )
-        )
-    if not groups:
-        return []
-    return _merge_candidates_by_recipe_id(groups, k=int(k))
-
-
-# =============================================================================
-# MENU selection (deterministic, diverse, cheap)
-# =============================================================================
-
-_PANTRY_SYNONYMS: Dict[str, List[str]] = {
-    "牛排": ["牛排", "牛小排"],
-    "牛肉": ["牛肉", "肥牛", "牛腩", "牛里脊", "牛筋", "牛腱"],
-    "鸡翅": ["鸡翅", "翅中", "翅根", "鸡翼"],
-    "鸡腿": ["鸡腿", "鸡腿肉"],
-    "鸡胸": ["鸡胸", "鸡胸肉"],
-    "土豆": ["土豆", "马铃薯"],
-    "番茄": ["番茄", "西红柿"],
-    "豆腐": ["豆腐"],
-    "鸡蛋": ["鸡蛋", "蛋液"],
-}
-
-
-def _match_score_for_item(dish_text: str, ing_text: str, item: str) -> int:
-    item = canonical_food(item)
-    keys = _PANTRY_SYNONYMS.get(item, [item])
-    # Titles can boost a match, but are not evidence that the ingredient is used.
-    return max((4 if kw in dish_text else 1 for kw in keys if kw in ing_text), default=0)
-
-
-def _candidate_primary_anchor(c: Dict[str, Any], pantry: Sequence[str]) -> Tuple[Optional[str], int]:
-    """
-    Return (best_pantry_item, hit_score).
-    """
-    ing_text = " ".join(c.get("ingredients") or [])
-    dish = (c.get("dish") or "") + " " + (c.get("name") or "")
-    best_item = None
-    best_score = 0
-    for item in pantry:
-        sc = _match_score_for_item(dish, ing_text, item)
-        if sc > best_score:
-            best_item, best_score = item, sc
-    return best_item, best_score
-
-
-def pick_diverse_menu(
-    cands: List[Dict[str, Any]],
-    pantry: Sequence[str],
-    *,
-    n: int,
-) -> List[Tuple[Dict[str, Any], str]]:
-    """
-    Pick n dishes:
-    - prefer matching each pantry item (diversity)
-    - avoid picking multiple dishes anchored to the same pantry item when possible
-    Returns list of (candidate, reason_anchor_item).
-    """
-    pantry = [x for x in pantry if isinstance(x, str) and x.strip()]
-    if n <= 0:
-        return []
-
-    # Precompute anchors
-    scored: List[Tuple[Dict[str, Any], str, int, float]] = []
-    for c in cands:
-        anchor, hit = _candidate_primary_anchor(c, pantry)
-        if anchor:
-            scored.append((c, anchor, hit, float(c.get("score", 0.0))))
-
-    # Step 1: try one dish per pantry item
-    selected: List[Tuple[Dict[str, Any], str]] = []
-    used_recipe: Set[int] = set()
-    for item in pantry:
-        # candidates that best match this item
-        pool = [x for x in scored if x[1] == item and x[2] > 0]
-        pool.sort(key=lambda x: (x[0].get("personal", (0, 0)), x[2], x[3]), reverse=True)
-        for c, anchor, hit, sc in pool:
-            rid = int(c.get("recipe_id", -1))
-            if rid in used_recipe:
-                continue
-            selected.append((c, item))
-            used_recipe.add(rid)
-            break
-        if len(selected) >= n:
-            return selected
-
-    # Step 2: fill remaining by high score, but prefer new anchors
-    used_anchors = {a for _, a in selected}
-    rest = [x for x in scored if int(x[0].get("recipe_id", -1)) not in used_recipe]
-    # prefer: anchor not used, higher hit, higher score
-    rest.sort(
-        key=lambda x: ((x[1] not in used_anchors), x[0].get("personal", (0, 0)), x[2], x[3]), reverse=True
-    )
-    for c, anchor, hit, sc in rest:
-        rid = int(c.get("recipe_id", -1))
-        if rid in used_recipe:
-            continue
-        selected.append((c, anchor))
-        used_recipe.add(rid)
-        if len(selected) >= n:
-            break
-
-    return selected
-
-
-# =============================================================================
 # Response builders
 # =============================================================================
 
@@ -422,20 +283,6 @@ def plan_turn(
 # =============================================================================
 
 
-def eligible_candidates(store, cands: List[dict], state: DialogueState):
-    # Two versions of one dish may disagree about an excluded ingredient.
-    kept, removed = filter_candidates_by_taboos(cands, state.taboos, state.exceptions)
-    if store.memory:
-        kept = store.memory.rank(kept)
-    store.filtered.extend({"id": rid, "reason": "taboo"} for rid, _ in removed)
-    by_dish = {}
-    for candidate in kept:
-        if candidate["dish"] in by_dish:
-            store.filtered.append({"id": candidate["recipe_id"], "reason": "same_dish"})
-        by_dish.setdefault(candidate["dish"], candidate)
-    return list(by_dish.values()), removed
-
-
 def _validate_selected_recipe_ids(
     selected: List[Dict[str, Any]], candidates: List[Dict[str, Any]]
 ) -> List[Dict[str, Any]]:
@@ -472,14 +319,8 @@ def execute_intent(
     # ---------------- how_to ----------------
     if intent == "how_to":
         base = (dish_query or "").strip() or extract_dish_query(user_text)
-        # The demo index contains literal names. Paraphrases are for vector search.
-        queries = [base]
-        if store.expand_queries:
-            queries = [f"{base}怎么做", f"{base} 的做法", f"{base} 家常做法", f"{base} 详细做法", base]
-        views = ["how_to", "keyword"]
-        logger.info("[how_to] retrieve views=%s k=%s", views, 12)
-        cands = retrieve_multi(store, queries=queries, views=views, k=12, exclude_recipe_ids=exclude)
-        cands, removed = eligible_candidates(store, cands, state)
+        with store.skills.use("how_to") as search:
+            cands, removed = search.find(store, state, base, exclude=exclude)
         logger.info("[how_to] retrieved=%s removed_by_taboos=%s", len(cands), len(removed))
 
         if not cands:
@@ -505,18 +346,16 @@ def execute_intent(
         n = extract_requested_dish_count(user_text)
         if n is None:
             n = _auto_menu_count(pantry)
-        n = max(1, min(int(n), 4))  # cap for demo stability
+        if n > 4:
+            return Answer("每次最多规划四道菜，请减少菜数。", "clarify")
 
         pantry_str = " ".join(canonical_food(x) for x in pantry)
-        queries = [pantry_str]
-        if store.expand_queries:
-            queries = [f"{pantry_str} 做什么菜", f"只有{pantry_str}能做什么", pantry_str]
-        views = ["ingredient"]
-        k = max(24, n * 12)
-
-        logger.info("[menu] retrieve views=%s k=%s", views, k)
-        cands = retrieve_multi(store, queries=queries, views=views, k=k, exclude_recipe_ids=exclude)
-        cands, removed = eligible_candidates(store, cands, state)
+        with store.skills.use("menu") as planner:
+            with store.skills.use("search") as search:
+                cands, removed = search.find(
+                    store, state, pantry_str, kind="pantry", k=max(24, n * 12), exclude=exclude
+                )
+            picked = planner.plan(store.skills, cands, pantry, n, user_text)
         logger.info("[menu] retrieved=%s removed_by_taboos=%s", len(cands), len(removed))
 
         if not cands:
@@ -526,10 +365,10 @@ def execute_intent(
                 )
             return Answer("没有找到匹配的菜谱。可以用“家里有黄瓜”这样的说法补充其他食材。", "no_solution")
 
-        picked = pick_diverse_menu(cands, pantry, n=n)
-        if not picked:
+        if not picked and not store.skills.plan.get("candidates"):
             return Answer("候选菜谱没有用到你的现有食材。请补充其他食材或换个菜名。", "no_solution")
-
+        if len(picked) < n and (extract_requested_dish_count(user_text) or not picked):
+            return Answer("符合要求的菜谱不足，请减少菜数或补充食材。", "no_solution")
         dishes: List[Dict[str, Any]] = []
         used: List[int] = []
         for c, anchor in picked[:n]:
@@ -556,16 +395,8 @@ def execute_intent(
         if not pantry:
             return Answer(_ask_for_pantry(), "clarify")
         pantry_str = " ".join(pantry)
-        queries = [
-            f"少油少盐 {pantry_str} 怎么做",
-            f"减脂 {pantry_str} 怎么做",
-            f"{pantry_str} 低脂 高蛋白",
-        ]
-        views = ["health", "keyword", "how_to"]
-        k = 24
-        logger.info("[health] retrieve views=%s k=%s", views, k)
-        cands = retrieve_multi(store, queries=queries, views=views, k=k, exclude_recipe_ids=exclude)
-        cands, removed = eligible_candidates(store, cands, state)
+        with store.skills.use("health") as search:
+            cands, removed = search.find(store, state, pantry_str, kind="health", k=24, exclude=exclude)
         logger.info("[health] retrieved=%s removed_by_taboos=%s", len(cands), len(removed))
 
         if not cands:

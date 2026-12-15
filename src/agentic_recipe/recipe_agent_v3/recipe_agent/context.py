@@ -22,14 +22,16 @@ _SWAP_RE = re.compile(
 
 # how_to keywords
 _HOWTO_KW_RE = re.compile(r"(怎么做|怎么烧|如何做|教我做|做法|步骤|教程)", re.I)
-_MENU_RE = re.compile(r"推荐|菜单|做什么菜|能做什么|可以做什么|配菜|晚餐|午餐|早餐|一日三餐")
+_MENU_RE = re.compile(
+    r"(?:做|准备|安排|搭配|来)[一二两三四五六七八九十0-9]+道菜|推荐|菜单|做什么菜|能做什么|可以做什么|配菜|晚餐|午餐|早餐|一日三餐"
+)
 _HEALTH_RE = re.compile(r"减脂|控糖|低脂|低卡|少油|少盐|高蛋白|健康")
 _PANTRY_CUE_RE = re.compile(
     r"(?:家里|冰箱里?)(?:还|只)?有|冰箱里?就剩|现有|我还?有|只有|食材有|(?:食材|材料)[:：]|(?:^|[，,。；;])\s*(?:今天|明天)?有"
 )
 _NOT_FOOD_RE = re.compile(
-    r"食材|材料|推荐|菜单|今天|明天|晚餐|午餐|早餐|一日三餐|根据|给我|帮我|帮忙|请|"
-    r"做什么|怎么做|做法|步骤|作为|个人|人吃|[一二两三四五六\d]道|换个|晚饭|午饭|忌口|过敏|不吃|不要|没有"
+    r"朋友|客人|家人|同事|少买|少采购|少补|省采购|食材|材料|推荐|菜单|今天|明天|晚餐|午餐|早餐|一日三餐|根据|给我|帮我|帮忙|请|"
+    r"做什么|怎么做|做法|步骤|作为|个人|人吃|[一二两三四五六七八九十\d]道|换个|晚饭|午饭|忌口|过敏|不吃|不要|没有"
 )
 
 
@@ -97,7 +99,7 @@ def _split_ingredient_text(text: str) -> List[str]:
 
 
 def extract_pantry_from_text(text: str) -> List[str]:
-    cue = _PANTRY_CUE_RE.search(text)
+    cue = re.search(r"(?:家里|冰箱里?)(?:还|只)?有|冰箱里?就剩", text) or _PANTRY_CUE_RE.search(text)
     if cue:
         return _split_ingredient_text(text[cue.end() :])
     # "鸡蛋、番茄能做什么菜" accepts bare ingredients, without interpreting
@@ -113,12 +115,11 @@ def is_menu_request(text: str) -> bool:
 
 
 def extract_requested_dish_count(text: str) -> Optional[int]:
-    numerals = {"一": 1, "二": 2, "两": 2, "三": 3, "四": 4, "五": 5, "六": 6}
     # "两个人吃，推荐一道菜" and "2 个鸡蛋" contain non-dish classifiers.
-    m = re.search(r"(?<!\d)([1-6一二两三四五六])\s*(?:道|个\s*菜|菜)", text)
+    m = re.search(r"(?<!\d)([1-9]\d?|[一二两三四五六七八九十])\s*(?:道|个\s*菜|菜)", text)
     if not m:
         return None
-    return int(m[1]) if m[1].isdigit() else numerals[m[1]]
+    return int(m[1]) if m[1].isdigit() else "零一二三四五六七八九十".index(m[1].replace("两", "二"))
 
 
 def _auto_menu_count(pantry: Sequence[str]) -> int:

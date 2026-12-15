@@ -5,9 +5,8 @@ from __future__ import annotations
 import json
 import re
 
-from .agent import Answer, _final_dish_obj_from_candidate, eligible_candidates, pick_diverse_menu
+from .agent import Answer, _final_dish_obj_from_candidate
 from .food_filter import candidate_violates_taboos, canonical_food
-from .rag_store import retrieve_recipes
 from .state import DialogueState, PendingMenu
 from .tools import ToolRuntime
 
@@ -86,7 +85,7 @@ def _conflict(state, ids, refs, skip=None):
             )
 
 
-def replace(text, state, tools, refs):
+def replace(text, state, tools, refs, planner):
     current = state.last_recipe_ids
     matches = _REPLACE.findall(text)
     locked = {_number(x) - 1 for x in re.findall("保留" + _POSITION, text)}
@@ -109,15 +108,16 @@ def replace(text, state, tools, refs):
     query = target[1].strip() if target else " ".join(canonical_food(x) for x in state.pantry)
     if not query:
         return Answer("请告诉我要换成哪道菜，或补充现有食材。", "clarify")
-    candidates = retrieve_recipes(
-        tools,
-        query=query,
-        views=["how_to", "keyword"] if target else ["ingredient"],
-        k=32,
-        exclude_recipe_ids=state.used_recipe_ids,
-        dedupe_dish=False,
-    )
-    candidates, _ = eligible_candidates(tools, candidates, state)
+    with tools.skills.use("search") as search:
+        candidates, _ = search.find(
+            tools,
+            state,
+            query,
+            kind="dish" if target else "pantry",
+            k=32,
+            exclude=state.used_recipe_ids,
+            expand=False,
+        )
     names = {r["name"] for r in refs.values()}
     choices = [c for c in candidates if c["dish"] not in names]
     selected = {}
@@ -130,17 +130,23 @@ def replace(text, state, tools, refs):
         if positions and not state.pantry:
             return Answer("请提供现有食材后重新换菜。", "clarify")
         if positions:
-            prior = retrieve_recipes(
-                tools,
-                query=" ".join(canonical_food(x) for x in state.pantry),
-                views=["ingredient"],
-                k=32,
-                exclude_recipe_ids=state.used_recipe_ids,
-                dedupe_dish=False,
-            )
-            available, _ = eligible_candidates(tools, prior, state)
+            with tools.skills.use("search") as search:
+                available, _ = search.find(
+                    tools,
+                    state,
+                    " ".join(canonical_food(x) for x in state.pantry),
+                    kind="pantry",
+                    k=32,
+                    exclude=state.used_recipe_ids,
+                    expand=False,
+                )
             choices = [c for c in available if c["dish"] not in names | {chosen["dish"]}]
-    picked = pick_diverse_menu(choices, state.pantry, n=len(positions))
+    locked_rows = [
+        selected[i] if i in selected else dict(refs[rid], recipe_id=rid)
+        for i, rid in enumerate(current)
+        if i not in positions
+    ]
+    picked = planner.plan(tools.skills, choices, state.pantry, len(positions), text, locked_rows)
     if len(picked) != len(positions):
         return Answer("没有找到足够的合规替代菜，原菜单未更换。", "no_solution")
     for index, (choice, _) in zip(sorted(positions), picked, strict=True):
@@ -212,5 +218,6 @@ def menu_turn(intent: str, text: str, state: DialogueState, tools: ToolRuntime, 
     if not refs:
         return Answer("请先确认当前菜谱或重新生成菜单。", "clarify")
     if intent == "replace":
-        return replace(text, state, tools, refs)
+        with tools.skills.use("replace") as planner:
+            return replace(text, state, tools, refs, planner)
     return follow_up(text, state, tools, refs)

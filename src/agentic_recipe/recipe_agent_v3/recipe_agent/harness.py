@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from time import perf_counter
 from uuid import uuid4
 
+from .adaptation import is_edit_reply, Edit, describe, parse_edit, verify
 from .agent import Answer, plan_turn
 from .context import parse_delta
 from .food_filter import candidate_violates_taboos
@@ -26,6 +27,7 @@ class TurnResult:
     evidence: list[dict]
     warnings: list[str]
     trace: dict
+    adaptation: dict | None = None
 
     def fields(self):
         return dict(
@@ -36,6 +38,8 @@ class TurnResult:
             menu=self.menu,
             evidence=self.evidence,
             warnings=self.warnings,
+            adaptation=self.adaptation,
+            planning=self.trace["plan"],
         )
 
 
@@ -68,7 +72,7 @@ def _state_diff(before, after):
         old, new = getattr(before, field), getattr(after, field)
         if old != new:
             changes[field] = {"before": old, "after": new}
-    for field in ("pending_slots", "pending_intent", "people", "pending_menu"):
+    for field in ("pending_slots", "pending_intent", "people", "pending_menu", "pending_edit"):
         if getattr(before, field) != getattr(after, field):
             changes[field] = "changed"
     return changes
@@ -86,18 +90,31 @@ def run_turn(
     budget=Budget(),
     user_memory=None,
     day=None,
+    planner="auto",
 ) -> TurnResult:
     start = perf_counter()
     text = user_text.strip()
-    tools = ToolRuntime(store, budget)
+    tools = ToolRuntime(store, budget, planner)
     committed = deepcopy(state)
     memory = MemoryTurn(committed, user_memory, day, tools.index_version)
     intent, request, content = resume_operation(committed, text, tools.index_version)
+    edit = parse_edit(text)
+    pending = committed.pending_edit
+    committed.pending_edit = None
+    if not edit and pending and text in ("取消", "算了"):
+        intent = "cancel_edit"
+    elif not edit and pending and not intent and is_edit_reply(text):
+        edit = Edit(text, pending["old"], pending["new"], "")
+    if edit:
+        intent, content = "adapt", edit.remaining
+        committed.pending_menu = None
+        committed.clear_pending()
     memory.apply(committed, content, intent)
-    delta = parse_delta(content, state, memory.restrictions)
+    delta = parse_delta(content, committed, memory.restrictions)
     delta.apply(committed)
     tools.memory = memory
     menu, evidence, warnings = [], [], []
+    adaptation = proposal = None
     counters = dict(calls=0, input_tokens=0, output_tokens=0)
     token = usage.set(counters)
 
@@ -118,6 +135,20 @@ def run_turn(
         if memory.reply:
             route("clarify" if memory.status == "clarify" else "provide_info")
             answer = Answer(memory.reply, memory.status)
+        elif intent == "cancel_edit":
+            route("cancel")
+            answer = Answer("已取消改做建议，保留原菜单。")
+        elif edit:
+            route("adapt")
+            with tools.skills.use("adapt") as skill:
+                proposal, status, reply = skill.propose(edit, deepcopy(draft), tools)
+            if proposal:
+                citation = verify(proposal, edit, tools, draft)
+                answer = Answer(describe(proposal))
+            else:
+                if status == "clarify":
+                    draft.pending_edit = dict(old=edit.old, new=edit.new)
+                answer = Answer(reply, status)
         elif intent:
             route(intent)
             answer = menu_turn(intent, request, draft, tools, refs)
@@ -135,6 +166,9 @@ def run_turn(
         if not answer.raw.startswith("{") and draft.taboos != committed.taboos:
             _refresh(draft, tools, intent, True)
         menu, evidence = tools.validate(answer.raw, draft, answer.evidence)
+        if proposal:
+            evidence = [citation]
+            adaptation = proposal
         if menu:
             if intent in ("replace", "swap") and state.last_recipe_ids:
                 draft.history = (state.history + [state.menu_snapshot()])[-5:]
@@ -155,6 +189,7 @@ def run_turn(
         draft.pending_date = memory.target if draft.pending_intent else None
         committed = draft
     except (ToolError, RuntimeError) as exc:
+        adaptation = None
         warnings.append(str(exc) if isinstance(exc, ToolError) else "model_error")
         answer = Answer("菜谱服务暂时异常，本轮未提交菜单，请稍后重试。", "error")
         menu, evidence = validate_menu(answer.raw, committed, {}, set(), tools.index_version)
@@ -180,7 +215,9 @@ def run_turn(
     memory_trace = memory.publish(committed)
     trace = dict(
         trace_id=uuid4().hex,
-        harness_version="2.5",
+        harness_version="3",
+        skills=tools.skills.events,
+        plan=tools.skills.plan,
         memory=memory_trace,
         index_version=tools.index_version,
         intent=intent,
@@ -196,4 +233,6 @@ def run_turn(
     )
     # Publish only after all checks. The HTTP session lock also covers the idempotency cache.
     state.__dict__.update(vars(committed))
-    return TurnResult(answer.raw, answer.status, state.state_version, menu, evidence, warnings, trace)
+    return TurnResult(
+        answer.raw, answer.status, state.state_version, menu, evidence, warnings, trace, adaptation
+    )

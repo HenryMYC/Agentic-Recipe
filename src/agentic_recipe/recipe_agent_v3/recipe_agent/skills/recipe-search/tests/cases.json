@@ -1,0 +1,12 @@
+[
+  {"id":"S01","turns":["西红柿炒鸡蛋怎么做"],"status":"ok","path":"S","ids":[105]},
+  {"id":"S02","turns":["我不吃葱，番茄炒蛋怎么做"],"status":"ok","path":"S","ids":[106]},
+  {"id":"S03","turns":["马铃薯丝怎么做"],"status":"ok","path":"S","ids":[108]},
+  {"id":"S04","turns":["酸辣粉怎么做"],"status":"no_solution","path":"S","ids":[]},
+  {"id":"S05","turns":["我不吃鸡蛋，番茄炒蛋怎么做"],"status":"no_solution","path":"S","ids":[]},
+  {"id":"S06","turns":["家常番茄炒蛋怎么做，不放葱"],"status":"ok","path":"S","ids":[106]},
+  {"id":"S07","turns":["你好"],"status":"clarify","path":"","ids":[]},
+  {"id":"S08","turns":["番茄豆腐汤怎么做","第几步放盐"],"status":"ok","path":"","ids":[],"edit":null,"contains":"第2步"},
+  {"id":"S09","turns":["我有豆腐"],"status":"ok","path":"","ids":[]},
+  {"id":"S10","turns":["红烧鸡翅的做法"],"status":"ok","path":"S","ids":[120]}
+]

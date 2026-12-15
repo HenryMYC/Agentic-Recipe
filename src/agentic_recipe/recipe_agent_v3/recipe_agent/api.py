@@ -11,6 +11,7 @@ import secrets
 import logging
 import os
 from pathlib import Path
+from typing import Literal
 from threading import Lock
 from uuid import uuid4
 
@@ -32,6 +33,7 @@ class ChatRequest(BaseModel):
     session_id: str | None = Field(None, max_length=128)
     render: bool = True
     request_id: str | None = Field(None, min_length=1, max_length=128)
+    planner: Literal["auto", "greedy", "beam", "exact"] = "auto"
     expected_version: int | None = Field(None, ge=0)
 
 
@@ -44,6 +46,8 @@ class ChatResponse(BaseModel):
     memory_version: int
     status: str
     menu: list[dict]
+    planning: dict | None = None
+    adaptation: dict | None = None
     evidence: list[dict]
     warnings: list[str]
 
@@ -238,7 +242,7 @@ def create_app() -> FastAPI:
         sid = req.session_id or str(uuid4())
         owner_key = (user.owner if user else "anonymous", sid)
         key = req.request_id
-        payload = (text, req.render, req.expected_version)
+        payload = (text, req.render, req.expected_version, req.planner)
         with lock:
             session = sessions.get(owner_key) or Session()
             if key and key in session.responses:
@@ -258,7 +262,12 @@ def create_app() -> FastAPI:
             day = local_day()
             try:
                 result = run_turn(
-                    session.state, *app.state.resources, user_text=text, user_memory=user, day=day
+                    session.state,
+                    *app.state.resources,
+                    user_text=text,
+                    user_memory=user,
+                    day=day,
+                    planner=req.planner,
                 )
             except ProfileConflict as exc:
                 raise HTTPException(409, "profile changed during request") from exc

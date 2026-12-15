@@ -137,7 +137,10 @@ def validate_menu(raw, state, refs, eligible_ids, index_version, citations=()):
 
 
 class ToolRuntime:
-    def __init__(self, source: RecipeSource, budget: Budget):
+    def __init__(self, source: RecipeSource, budget: Budget, planner="auto"):
+        from .skills import Skills
+
+        self.skills = Skills(planner)
         self.source = source
         self.index_version = source.index_version
         self.expand_queries = source.expand_queries
@@ -153,6 +156,7 @@ class ToolRuntime:
         }
 
     def call(self, tool, **kwargs):
+        self.skills.check_tool(tool)
         if tool not in self.registry:
             raise ToolError("unknown_tool")
         for attempt in range(1, self.budget.retries + 2):

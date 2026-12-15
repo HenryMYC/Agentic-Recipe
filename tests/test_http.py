@@ -199,3 +199,19 @@ async def test_memory_mode_rejects_misconfiguration(accounts, monkeypatch):
     with pytest.raises(ValueError, match="令牌"):
         async with personal_client():
             pytest.fail("personal database requires a token mapping")
+
+
+async def test_planner_idempotency_and_advice_contract(client):
+    payload = dict(
+        session_id="s", request_id="menu-1", text="有黄瓜、番茄、鸡蛋，推荐两道菜", planner="beam"
+    )
+    menu = (await client.post("/chat", json=payload)).json()
+    assert menu["planning"]["method"] == "beam"
+    assert (await client.post("/chat", json={**payload, "planner": "exact"})).status_code == 409
+    assert (await client.post("/chat", json={**payload, "planner": "custom"})).status_code == 422
+    result = await chat(client, "s", "番茄炒蛋去掉葱")
+    assert not result["menu"] and result["adaptation"]["source_id"] == 105
+    assert result["evidence"][0]["kind"] == "original_before_edit"
+    assert (await chat(client, "s", "第一道第几步放盐"))["evidence"][0]["recipe_id"] == menu["menu"][0][
+        "recipe_id"
+    ]

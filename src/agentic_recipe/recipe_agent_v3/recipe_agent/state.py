@@ -35,6 +35,7 @@ class DialogueState:
     invalid_recipe_ids: List[int] = field(default_factory=list)
     history: list[dict] = field(default_factory=list)
     replacement_pending: bool = False
+    pending_edit: dict | None = None
     pending_menu: PendingMenu | None = None
 
     # The database profile is reloaded every turn. Only anonymous sessions keep a local copy.
@@ -103,6 +104,7 @@ class DialogueState:
         st.memory_version = int(d.get("memory_version", 0))
         st.anonymous_profile = d.get("anonymous_profile")
         st.meal_facts = list(d.get("meal_facts") or [])
+        st.pending_edit = d.get("pending_edit")
         st.pending_memory = d.get("pending_memory")
         st.exceptions = dict(d.get("exceptions") or {})
         st.index_version = d.get("index_version")

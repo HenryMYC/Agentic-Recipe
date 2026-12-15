@@ -32,6 +32,9 @@ DEMO_TURNS = (
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="中文菜谱多轮助手，默认使用内置 SQLite FTS5 示例库。")
     parser.add_argument("--mode", choices=("fts", "full"))
+    from agentic_recipe.recipe_agent_v3.recipe_agent.skills import PLANNERS
+
+    parser.add_argument("--planner", choices=PLANNERS, default="auto", help="菜单组合策略")
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--demo", action="store_true", help="自动运行五轮示例")
     group.add_argument("-q", "--query", action="append", help="可重复指定，按顺序在同一会话中执行")
@@ -86,7 +89,15 @@ def main(argv: list[str] | None = None) -> int:
                     state = DialogueState()
                     raw, fields = "会话已清空。", {"state_version": 0, "status": "ok"}
                 else:
-                    result = run_turn(state, store, tokenizer, model, user_text=msg, user_memory=user)
+                    result = run_turn(
+                        state,
+                        store,
+                        tokenizer,
+                        model,
+                        user_text=msg,
+                        user_memory=user,
+                        planner=args.planner,
+                    )
                     raw, fields = result.raw, result.fields()
                     if args.trace_file:
                         args.trace_file.parent.mkdir(parents=True, exist_ok=True)
