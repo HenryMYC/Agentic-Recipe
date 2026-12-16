@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from threading import BoundedSemaphore
 from time import perf_counter
 
-from .food_filter import candidate_violates_taboos, canonical_food
+from .food_filter import candidate_violates_taboos, pantry_food
 from .rag_store import RecipeSource
 
 # One read at a time, even after the caller has stopped waiting. Bound queued work too.
@@ -121,7 +121,7 @@ def validate_menu(raw, state, refs, eligible_ids, index_version, citations=()):
         seen_names.add(dish["name"])
         matched, missing = [], []
         for ingredient in ref["ingredients"]:
-            present = any(canonical_food(p) in canonical_food(ingredient) for p in state.pantry)
+            present = any(pantry_food(p) in pantry_food(ingredient) for p in state.pantry)
             (matched if present else missing).append(ingredient)
         menu.append(
             dict(position=position, recipe_id=rid, name=dish["name"], matched=matched, missing=missing)

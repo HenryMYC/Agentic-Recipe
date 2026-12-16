@@ -22,6 +22,10 @@ def add_runtime_args(parser: argparse.ArgumentParser) -> None:
 def resolve_mode(parser: argparse.ArgumentParser, args: argparse.Namespace, default: str) -> str:
     # Existing invocations with model/index flags still select the full pipeline.
     explicit = any([args.model_path, args.db_path, args.faiss_path, args.meta_path, args.emb_model])
+    if args.mode == "corpus" or getattr(args, "corpus_dir", None) or getattr(args, "retriever", None):
+        if explicit or args.mode not in (None, "corpus"):
+            parser.error("下厨房索引参数不可与 demo 或外部生成模型参数混用")
+        return "corpus"
     if explicit and args.mode not in (None, "full"):
         parser.error("外部模型和索引参数仅适用于 --mode full")
     return args.mode or ("full" if explicit else default)
@@ -29,6 +33,16 @@ def resolve_mode(parser: argparse.ArgumentParser, args: argparse.Namespace, defa
 
 @contextmanager
 def runtime(mode: str, args: argparse.Namespace):
+    if mode == "corpus":
+        from ...RAG.retrieval import CorpusStore
+
+        store = CorpusStore(args.corpus_dir or Path("outputs/xcf"), args.retriever or "chinese")
+        try:
+            yield store, None, None
+        finally:
+            store.close()
+        return
+
     if mode == "fts":
         store = build_demo_store()
         try:

@@ -151,7 +151,15 @@ def _default_rag_paths(root: Path) -> dict[str, Path]:
 
 def _runtime_config():
     paths = ("MODEL_PATH", "DB_PATH", "FAISS_PATH", "META_PATH", "EMB_MODEL")
-    mode = os.getenv("RECIPE_MODE") or ("full" if any(os.getenv(k) for k in paths) else "fts")
+    wants_corpus = bool(os.getenv("RECIPE_CORPUS_DIR") or os.getenv("RECIPE_RETRIEVER"))
+    external = any(os.getenv(k) for k in paths)
+    mode = os.getenv("RECIPE_MODE") or ("corpus" if wants_corpus else "full" if external else "fts")
+    if (mode == "corpus" and external) or (wants_corpus and mode != "corpus"):
+        raise ValueError("下厨房索引参数不可与 demo 或外部生成模型参数混用")
+    if mode == "corpus":
+        return mode, Namespace(
+            corpus_dir=os.getenv("RECIPE_CORPUS_DIR"), retriever=os.getenv("RECIPE_RETRIEVER")
+        )
     if mode != "full":
         return mode, Namespace()
     root = _project_root()
@@ -217,12 +225,19 @@ def create_app() -> FastAPI:
     @app.get("/health")
     def health():
         with lock:
-            model = app.state.resources[2]
+            store, _, model = app.state.resources
+            if app.state.mode == "corpus":
+                model = store.embedder
             return dict(
                 ok=True,
                 sessions=len(sessions),
                 device=str(getattr(model, "device", "cpu")),
                 mode=app.state.mode,
+                **(
+                    {"retriever": store.method, "index_version": store.index_version}
+                    if app.state.mode == "corpus"
+                    else {}
+                ),
             )
 
     @app.post("/reset")

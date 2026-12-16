@@ -4,7 +4,7 @@ from __future__ import annotations
 from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 from itertools import combinations
 from dataclasses import dataclass
-from ....food_filter import canonical_food
+from ....food_filter import canonical_food, pantry_food
 
 _PANTRY_SYNONYMS: Dict[str, List[str]] = {
     "牛排": ["牛排", "牛小排"],
@@ -30,7 +30,7 @@ def _candidate_primary_anchor(c: Dict[str, Any], pantry: Sequence[str]) -> Tuple
     """
     Return (best_pantry_item, hit_score).
     """
-    ing_text = " ".join(c.get("ingredients") or [])
+    ing_text = " ".join(pantry_food(x) for x in c.get("ingredients") or [])
     dish = (c.get("dish") or "") + " " + (c.get("name") or "")
     best_item = None
     best_score = 0
@@ -109,7 +109,7 @@ class Features:
 
 
 def features(row, pantry):
-    foods = [canonical_food(x) for x in row["ingredients"]]
+    foods = [pantry_food(x) for x in row["ingredients"]]
     used = frozenset(p for p in pantry if any(_match_score_for_item("", x, p) for x in foods))
     missing = frozenset(x for x in foods if not any(_match_score_for_item("", x, p) for p in pantry))
     taste, feedback = row.get("personal", (0, 0))

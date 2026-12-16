@@ -31,7 +31,7 @@ DEMO_TURNS = (
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="中文菜谱多轮助手，默认使用内置 SQLite FTS5 示例库。")
-    parser.add_argument("--mode", choices=("fts", "full"))
+    parser.add_argument("--mode", choices=("fts", "full", "corpus"))
     from agentic_recipe.recipe_agent_v3.recipe_agent.skills import PLANNERS
 
     parser.add_argument("--planner", choices=PLANNERS, default="auto", help="菜单组合策略")
@@ -44,6 +44,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--memory-db", type=Path, help="可选的个人记忆 SQLite 文件")
     parser.add_argument("--trace-file", type=Path, help="追加脱敏 JSONL 执行记录")
     parser.add_argument("--log-file", "--log_file", type=Path)
+    from agentic_recipe.RAG.retrieval import METHODS
+
+    corpus = parser.add_argument_group("本地下厨房索引")
+    corpus.add_argument("--corpus-dir", type=Path, help="默认 outputs/xcf")
+    corpus.add_argument("--retriever", choices=METHODS, help="默认 chinese，向量与重排需安装 retrieval")
     add_runtime_args(parser)
     args = parser.parse_args(argv)
     mode = resolve_mode(parser, args, "fts")
@@ -66,7 +71,10 @@ def main(argv: list[str] | None = None) -> int:
             if state.memory_owner and state.memory_owner != (user.owner if user else "anonymous"):
                 raise ValueError("会话快照与当前用户或记忆库不匹配")
             if not args.json and (args.demo or (not scripted and tty)):
-                title = "SQLite FTS5 · CPU" if mode == "fts" else "FAISS + FTS5 · 模型已加载"
+                if mode == "corpus":
+                    title = f"下厨房 · {store.method}"
+                else:
+                    title = "SQLite FTS5 · CPU" if mode == "fts" else "FAISS + FTS5 · 模型已加载"
                 count = store.conn.execute("SELECT count(*) FROM recipes").fetchone()[0]
                 print(f"Agentic Recipe   /   {title}   /   {count} 道菜谱")
                 if not scripted:

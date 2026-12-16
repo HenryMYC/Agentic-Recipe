@@ -10,20 +10,27 @@ from __future__ import annotations
 
 from typing import Dict, List, Sequence, Tuple
 
+from ...ingredients import ALIASES, ingredient
 from .utils import dedup_keep_order
 
 
-_ALIASES = {"西红柿": "番茄", "马铃薯": "土豆", "鸡胸": "鸡胸肉", "大蒜": "蒜"}
+_ALIASES = {**ALIASES, "鸡胸": "鸡胸肉"}
 
 
 def canonical_food(item: str) -> str:
     return _ALIASES.get(item, item)
 
 
+def pantry_food(item: str) -> str:
+    return canonical_food(ingredient(item))
+
+
 # A small synonym map. Extend as needed.
 TABOO_SYNONYMS: Dict[str, List[str]] = {
     "番茄": ["番茄", "西红柿"],
-    "土豆": ["土豆", "马铃薯"],
+    "土豆": ["土豆", "马铃薯", "洋芋"],
+    "西兰花": ["西兰花", "西蓝花"],
+    "鸡胸肉": ["鸡胸肉", "鸡胸脯肉"],
     "猪肉": [
         "猪肉",
         "五花肉",
