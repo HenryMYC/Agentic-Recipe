@@ -19,6 +19,10 @@
 
 `init_state` 可选。未提供时从空状态开始。`pool` 只用于固定候选，规定该任务可见的菜谱 ID 子集。`session` 切换任务内的会话，默认使用同一会话。`restore: true` 在该轮开始前做状态序列化与恢复。不同任务始终隔离。
 
+### 下厨房索引题单
+
+`mode=corpus` 时 `dataset_version` 必须等于本地语料内容指纹。目标 ID 从原库查出，允许多个同名版本。`expected.status` 指定终态，`output.covers` 检查整份菜单是否覆盖每种指定配料，需同时启用 `require_evidence`。`output.suggests` 要求澄清列表至少含一个预标标准名，`output.step_source` 用从 1 开始的菜序号和步骤序号检查引用及原文。判分允许与产品相同的前 16 项配料、前 6 或 8 步展示范围，忌口仍检查完整来源。详见[开发题与待复核题边界](phase3.6.md)。
+
 ## 2. 一个问题可能有多个正确答案
 
 下面是一条可执行的示例。保存为 `outputs/example.json`，从仓库根目录运行 `recipe-eval --cases outputs/example.json --report outputs/example-report.json`。仓库中的 JSONL 每行只放一条完整对象，不加外层数组。

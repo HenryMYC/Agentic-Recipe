@@ -1,5 +1,7 @@
 # 对话评测工作区
 
+[真实库任务对照](../docs/phase3.6.md)支持 `recipe-eval --mode corpus --cases evals/datasets/experiments/agent36.json`。可追加 `--retriever adaptive`。`python scripts/ablate_corpus.py --verify-report docs/reports/phase3.6-agent.json` 在 CPU 上核对已提交的 11 组统计。
+
 [下厨房检索对照](../docs/phase3.5.md)使用[独立开发题单](datasets/experiments/retrieval.json)。`python scripts/eval_corpus.py --verify-report docs/reports/phase3.5.json` 可离线核对统计。有本地语料索引时可加 `--rescore` 复核标签。该题单独立于 `recipe-eval --validate`。
 
 [设计与计分](../docs/evaluation-design.md) · [标注规范](../docs/annotation-guideline.md) · [JSON Schema](../src/agentic_recipe/evals/schemas/case_schema.json) · [首次验收结果](../docs/phase1.5.md)

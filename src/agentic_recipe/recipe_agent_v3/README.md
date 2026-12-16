@@ -1,5 +1,7 @@
 # v3 运行入口
 
+[自适应检索](../../../docs/phase3.6.md)用 `--retriever adaptive` 或 `RECIPE_RETRIEVER=adaptive` 开启。做法查询未精确命中时，先请求用户确认相似菜名。需准备 BGE-M3 与对应向量文件。
+
 [下厨房语料](../../../docs/phase3.5.md)构建后可用 `agentic-recipe --mode corpus` 或 `RECIPE_MODE=corpus`。`--retriever` 与 `RECIPE_RETRIEVER` 可选 `raw`、`chinese`（默认）、`dense`、`hybrid` 和 `rerank`。
 
 从[仓库根目录](../../../README.md)执行以下命令。默认 `fts` 使用内存 SQLite，默认会话互相独立。`main.py` 与 [评测器](README_agent_eval.md) 通过 [runtime.py](recipe_agent/runtime.py) 选择检索和模型依赖，共用 [run_turn](recipe_agent/harness.py)，保留 [agent_step](recipe_agent/agent.py) 字符串接口。

@@ -1,5 +1,7 @@
 # Agentic Recipe 技术设计
 
+[Phase 3.6](phase3.6.md)增加按需向量检索与相似菜名确认。候选与可提交 ID 分开存储，确认后回查来源和当前限制。
+
 [Phase 3.5 下厨房检索](phase3.5.md)已接入同一 Harness。`corpus` 使用菜谱级 FAISS 和两类 SQLite 视图，旧 `full` 使用视图级向量与生成模型。索引与编号方式不可混用。
 
 [Phase 1](phase1.md)、[Phase 1.5](phase1.5.md)、[Phase 2](phase2.md) 和 [Phase 2.5](phase2.5.md) 已完成轻量路径验证，CLI 与 HTTP 共用 [Harness](../src/agentic_recipe/recipe_agent_v3/recipe_agent/harness.py)，基线版本为 `47ff1e9`。本文描述目标架构。Harness、Skills、完整实验和新 HTTP 契约的进度见[交付清单](roadmap.md)。
