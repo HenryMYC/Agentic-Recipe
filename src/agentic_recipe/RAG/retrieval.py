@@ -9,7 +9,7 @@ from pathlib import Path
 from ..ingredients import normalized
 from ..recipe_agent_v3.recipe_agent.rag_store import RAGStore, fuse_ranks
 from .corpus import FORMAT, file_hash, terms
-from .vectors import ENCODER, RERANKER, TEMPLATE, Model, model_fingerprint, passage
+from .vectors import ENCODER, RERANKER, TEMPLATE, Model, check_openmp, model_fingerprint, passage
 
 METHODS = ("raw", "chinese", "dense", "hybrid", "rerank")
 
@@ -49,6 +49,7 @@ class CorpusStore(RAGStore):
             self.method = method
             self.cross = None
             if method in ("dense", "hybrid", "rerank"):
+                check_openmp()
                 import faiss
 
                 meta = json.loads((root / "vectors.json").read_text())

@@ -18,6 +18,30 @@ RERANKER = MODELS / "bge-reranker-base"
 TEMPLATE = "dish-ingredients-v1"
 
 
+def check_openmp():
+    """Avoid a process abort when two macOS wheels bundle separate OpenMP runtimes."""
+    import os
+    import sys
+    from importlib.util import find_spec
+
+    if sys.platform != "darwin":
+        return
+    torch, faiss = find_spec("torch"), find_spec("faiss")
+    if not (torch and faiss and torch.origin and faiss.origin):
+        return
+    libs = [
+        Path(torch.origin).parent / "lib" / "libomp.dylib",
+        Path(faiss.origin).parent / ".dylibs" / "libomp.dylib",
+    ]
+    if all(p.exists() for p in libs) and not libs[0].samefile(libs[1]):
+        paths = os.environ.get("DYLD_LIBRARY_PATH", "").split(os.pathsep)
+        if not any((Path(p) / "libomp.dylib").is_file() for p in paths if p):
+            raise RuntimeError(
+                "检测到两份 macOS OpenMP 库。请在启动 Python 前执行 "
+                f'export DYLD_LIBRARY_PATH="{libs[0].parent}"，详见 docs/phase3.5.md'
+            )
+
+
 def passage(dish, foods):
     return normalized(dish) + " " + " ".join(ingredient(x) for x in foods[:6])
 
@@ -94,6 +118,7 @@ def save(path, obj):
 
 
 def build(root, folder, batch, device):
+    check_openmp()
     import faiss
     import numpy as np
 
