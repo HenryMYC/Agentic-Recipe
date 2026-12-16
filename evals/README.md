@@ -1,5 +1,7 @@
 # 对话评测工作区
 
+[下厨房检索对照](../docs/phase3.5.md)使用[独立开发题单](datasets/experiments/retrieval.json)。`python scripts/eval_corpus.py --verify-report docs/reports/phase3.5.json` 可离线核对统计。有本地语料索引时可加 `--rescore` 复核标签。该题单独立于 `recipe-eval --validate`。
+
 [设计与计分](../docs/evaluation-design.md) · [标注规范](../docs/annotation-guideline.md) · [JSON Schema](../src/agentic_recipe/evals/schemas/case_schema.json) · [首次验收结果](../docs/phase1.5.md)
 
 从仓库根目录安装 `python -m pip install -e '.[test]'`。已有环境如尚未安装 `jsonschema`，也需要更新一次。只运行评测可安装 `.[eval]`。默认不启用模型。

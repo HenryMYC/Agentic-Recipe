@@ -1,4 +1,6 @@
-# 对话评测设计 · Phase 1.5 至 3
+# 对话评测设计 · Phase 1.5 至 3.5
+
+[Phase 3.5 检索实验](phase3.5.md)单独报告 64 道开发题的 Hit@K、MRR@10 和延迟。评分发生在忌口过滤和菜单规划前，分母不计入对话验收或留出集。
 
 [运行命令](../evals/README.md) · [标注规范](annotation-guideline.md) · [本轮结果与待修问题](phase1.5.md)
 

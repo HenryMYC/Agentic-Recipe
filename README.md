@@ -2,7 +2,7 @@
 
 中文菜谱检索与多轮菜单规划助手。用户可以分几轮补充食材和忌口，临时换菜，或查询某道菜的做法。每道推荐菜都带有可回查的 `recipe_id`，配料和步骤直接取自检索记录。改做建议单独标注原菜谱与变更步骤。
 
-**[Phase 3 技能与实测](docs/phase3.md) · [Phase 2.5 个人记忆](docs/phase2.5.md) · [Phase 2 Harness 验收](docs/phase2.md) · [72 秒终端演示](docs/demo/phase1.mp4) · [Phase 1 设计与验收](docs/phase1.md) · [Phase 1.5 评测报告](docs/phase1.5.md) · [技术方案](docs/agent-design.md) · [交付进度](docs/roadmap.md)**
+**[Phase 3.5 下厨房检索](docs/phase3.5.md) · [Phase 3 技能与实测](docs/phase3.md) · [Phase 2.5 个人记忆](docs/phase2.5.md) · [Phase 2 Harness 验收](docs/phase2.md) · [72 秒终端演示](docs/demo/phase1.mp4) · [Phase 1 设计与验收](docs/phase1.md) · [Phase 1.5 评测报告](docs/phase1.5.md) · [技术方案](docs/agent-design.md) · [交付进度](docs/roadmap.md)**
 
 ## 先跑一段对话
 
@@ -32,6 +32,18 @@ agentic-recipe -q "推荐一道菜" -q "家里有黄瓜，我不吃花生" -q "�
 ```
 
 `--json` 每轮输出一行，菜谱在 `dishes`，追问或无解说明在 `reply`。默认退出即清空。传入 `--session-file outputs/session.json` 可以跨进程恢复，文件会保存这段对话的食材、忌口和历史 ID。
+
+## 使用下厨房语料
+
+新路径完整扫描了公开镜像的 1,550,151 行，选取 30,020 个菜名下的 57,370 份菜谱。镜像与初版未上传的文件是否相同仍无法核实。已安装轻量版的用户可以从仓库根目录运行下列命令，原始数据下载约 2 GB。已有索引可跳过前两行。
+
+```bash
+python scripts/fetch_corpus.py corpus
+python -m agentic_recipe.RAG.corpus --verify-mirror
+agentic-recipe --mode corpus -q '我不吃葱，番茄炒蛋怎么做'
+```
+
+`corpus` 默认启用中文 FTS5，沿用 Harness、个人记忆与菜单规划。在 64 道手写检索开发题上，中文分视图首位命中 51 题，融合检索前五命中 59 题。需要 BGE-M3、FAISS、融合或重排时，见[构建、六组实测与限制](docs/phase3.5.md)。真实库尚未提供逐条改做规则与营养标签。原始数据、模型权重和索引保留在本地。
 
 ## 回归结果
 
