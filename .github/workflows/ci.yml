@@ -59,7 +59,10 @@ jobs:
           diff -u docs/reports/phase3-planners.json outputs/planners-snapshot.json
           agentic-recipe --planner beam --json -q '有黄瓜和鸡蛋，推荐两道菜' -q '番茄炒蛋去掉葱'
       - name: Verify retrieval experiment fingerprints and metrics
-        run: python scripts/eval_corpus.py --verify-report docs/reports/phase3.5.json
+        run: |
+          python scripts/eval_corpus.py --verify-report docs/reports/phase3.5.json
+          python scripts/eval_corpus.py --verify-report docs/reports/phase3.6-routing.json
+          python scripts/ablate_corpus.py --verify-report docs/reports/phase3.6-agent.json
       - name: Run unit and integration tests
         if: ${{ !cancelled() }}
         run: python -m pytest -q

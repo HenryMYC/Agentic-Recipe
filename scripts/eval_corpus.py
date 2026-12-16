@@ -19,7 +19,8 @@ from agentic_recipe.RAG.vectors import RERANKER, model_fingerprint
 
 CASES = Path("evals/datasets/experiments/retrieval.json")
 GROUPS = ("exact", "alias", "paraphrase", "ingredients")
-ARMS = ("whole", *METHODS)
+ARMS = ("whole", *(m for m in METHODS if m != "adaptive"))
+ROUTING = ("chinese", "hybrid", "adaptive")
 DEPTH = 80
 
 
@@ -98,21 +99,22 @@ def aggregate(cases, rows):
     return results
 
 
-def evaluate(root, neural, device):
+def evaluate(root, neural, device, routing=False):
     cases = load_cases()
-    methods = ARMS if neural else ARMS[:3]
+    methods = ROUTING if routing else ARMS if neural else ARMS[:3]
     with (
         closing(CorpusStore(root, methods[-1], device=device)) as store,
         closing(sqlite3.connect(":memory:")) as db,
     ):
-        build_whole(db, store.conn)
+        if not routing:
+            build_whole(db, store.conn)
         environment = dict(
             python=platform.python_version(), sqlite=sqlite3.sqlite_version, machine=platform.machine()
         )
         report = dict(
             cases_sha256=file_hash(CASES), corpus=store.manifest, depth=DEPTH, environment=environment
         )
-        if neural:
+        if neural or routing:
             environment.update(
                 {
                     pkg: version(pkg)
@@ -122,7 +124,7 @@ def evaluate(root, neural, device):
             report.update(
                 device=store.embedder.device,
                 vectors=json.loads((root / "vectors.json").read_text()),
-                reranker=model_fingerprint(RERANKER),
+                **({"reranker": model_fingerprint(RERANKER)} if not routing else {}),
             )
         rows = {m: {} for m in methods}
         for m in methods:
@@ -132,12 +134,15 @@ def evaluate(root, neural, device):
             # Rotate the order to share cache warmup across arms. No labels in rank().
             offset = i % len(methods)
             for m in methods[offset:] + methods[:offset]:
+                before = store.calls["vector"]
                 started = perf_counter()
                 ids = rank(store, db, m, c["query"], view)[:10]
                 ms = round(1000 * (perf_counter() - started), 3)
                 refs = store.fetch_recipes(ids)
                 first = next((j for j, rid in enumerate(ids, 1) if relevant(c, refs[rid])), None)
                 rows[m][c["id"]] = dict(ids=ids, first=first, ms=ms)
+                if routing:
+                    rows[m][c["id"]]["vector"] = store.calls["vector"] - before
         report.update(summary=aggregate(cases, rows), rows=rows)
         return report
 
@@ -148,10 +153,15 @@ def verify(report, store=None):
     if (
         report["cases_sha256"] != file_hash(CASES)
         or report["depth"] != DEPTH
-        or set(rows) not in (set(ARMS), set(ARMS[:3]))
+        or set(rows) not in (set(ARMS), set(ARMS[:3]), set(ROUTING))
     ):
         raise ValueError("experiment settings or cases changed")
-    if "dense" in rows:
+    if "adaptive" in rows:
+        for m in ROUTING:
+            for row in rows[m].values():
+                if row["vector"] not in (0, 1) or (m != "adaptive" and row["vector"] != int(m == "hybrid")):
+                    raise ValueError("invalid routing counters")
+    if "hybrid" in rows:
         vectors = report["vectors"]
         if (
             vectors["corpus"] != report["corpus"]["version"]
@@ -191,7 +201,9 @@ def verify(report, store=None):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--root", type=Path, default=Path("outputs/xcf"))
-    p.add_argument("--neural", action="store_true")
+    variants = p.add_mutually_exclusive_group()
+    variants.add_argument("--neural", action="store_true")
+    variants.add_argument("--routing", action="store_true")
     p.add_argument("--device", default="auto")
     p.add_argument("--report", type=Path, default=Path("outputs/retrieval.json"))
     p.add_argument("--verify-report", type=Path)
@@ -207,7 +219,7 @@ def main():
     else:
         if args.report.resolve() == CASES.resolve() or args.root.resolve() in args.report.resolve().parents:
             p.error("report must not replace cases or an index file")
-        result = evaluate(args.root, args.neural, args.device)
+        result = evaluate(args.root, args.neural, args.device, args.routing)
         verify(result)
         args.report.parent.mkdir(parents=True, exist_ok=True)
         args.report.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

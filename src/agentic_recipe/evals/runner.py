@@ -21,10 +21,11 @@ from .reporter import summarize
 from .source import EvaluationSource
 
 
-def run_turn(turn, state, source, tokenizer, model, cfg, user=None, day=None):
+def run_turn(turn, state, source, tokenizer, model, cfg, user=None, day=None, planner="auto"):
     expected = turn_checks(turn)
     before = set(state.used_recipe_ids)
     active_ids = set(state.last_recipe_ids)
+    prior_choices = set((state.pending_search or {}).get("ids", []))
     undo_ids = set(state.history[-1]["last_recipe_ids"]) if state.history else set()
     calls = source.store.calls if source.store is not None else Counter()
     start = calls.copy()
@@ -43,6 +44,7 @@ def run_turn(turn, state, source, tokenizer, model, cfg, user=None, day=None):
             on_trace=traces.append,
             user_memory=user,
             day=day,
+            **({"planner": planner} if planner != "auto" else {}),
         )
         if not isinstance(raw, str) or not raw.strip():
             errors.append(Failure("output", "empty", "未返回有效的文本或菜谱"))
@@ -69,9 +71,33 @@ def run_turn(turn, state, source, tokenizer, model, cfg, user=None, day=None):
             refs = source.references(ids)
             if source.faults and set(ids) - refs.keys():
                 errors.append(Failure("evidence", "recipe_id", "故障中返回的 ID 不存在于原始库"))
+    if "status" in expected and (not traces or traces[-1]["status"] != expected["status"]):
+        errors.append(Failure("output", "status", "回答状态不符"))
+    if "suggests" in expected.get("output", {}):
+        from agentic_recipe.ingredients import normalized
+
+        pending = state.pending_search or {}
+        titles = {normalized(ref["name"]) for ref in source.references(pending.get("ids", [])).values()}
+        if not titles.intersection(map(normalized, expected["output"]["suggests"])) or parsed:
+            errors.append(Failure("retrieval", "suggests", "没有澄清到目标菜名"))
+    if "step_source" in expected.get("output", {}):
+        pos, step = expected["output"]["step_source"]
+        evidence = traces[-1]["evidence"] if traces else []
+        rid = state.last_recipe_ids[pos - 1] if pos <= len(state.last_recipe_ids) else None
+        steps = source.references([rid]).get(rid, {}).get("steps", []) if rid else []
+        if (
+            not rid
+            or rid not in active_ids
+            or step > len(steps)
+            or steps[step - 1] not in raw
+            or evidence != [dict(recipe_id=rid, index_version=source.index_version, step_ids=[step])]
+        ):
+            errors.append(Failure("evidence", "step_source", "步骤与所指菜谱不符"))
     # A lookup can justify retaining or restoring an existing dish, never a fresh recommendation.
     intent = intents[-1] if intents else None
     allowed = undo_ids if intent == "undo" else active_ids if intent in {"replace", "follow_up"} else set()
+    if intent == "how_to":
+        allowed = prior_choices
     obs = Observation(
         raw,
         state.to_json(),
@@ -80,6 +106,7 @@ def run_turn(turn, state, source, tokenizer, model, cfg, user=None, day=None):
         source.events,
         refs,
         allowed.intersection(source.lookups),
+        corpus=bool(getattr(source.store, "manifest", None)),
     )
     errors.extend(grade(expected, obs))
     observed = {}
@@ -132,8 +159,12 @@ def evaluate(
     cfg: LLMConfig | None = None,
     limit: int | None = None,
     share_profiles: bool = True,
+    retain_pending: bool = True,
+    planner: str = "auto",
 ) -> dict:
-    if mode not in ("fixed", "fts", "full") or (mode == "fixed") != (store is None):
+    if mode == "corpus" and (store is None or store.index_version != spec.get("dataset_version")):
+        raise ValueError("下厨房题单与本地索引指纹不匹配")
+    if mode not in ("fixed", "fts", "full", "corpus") or (mode == "fixed") != (store is None):
         raise ValueError("评测模式与检索库不匹配")
     if not spec.get("cases"):
         raise ValueError("评测集为空")
@@ -170,12 +201,17 @@ def evaluate(
                 key = (turn.get("actor"), turn.get("session", "default"))
                 if key not in sessions:
                     sessions[key] = DialogueState.from_json(case.get("init_state", {}))
+                if not retain_pending:
+                    sessions[key].clear_pending()
+                    sessions[key].pending_search = None
+                    sessions[key].pending_menu = None
+                    sessions[key].pending_edit = None
                 if turn.get("restore"):
                     sessions[key] = DialogueState.from_json(sessions[key].to_json())
                 if isinstance(store, CandidateTape):
                     store.begin(case["id"], len(logs) + 1)
                 source = EvaluationSource(store, fixtures, limit, turn.get("faults", []))
-                log = run_turn(turn, sessions[key], source, tokenizer, model, cfg, user, day)
+                log = run_turn(turn, sessions[key], source, tokenizer, model, cfg, user, day, planner)
                 if isinstance(store, CandidateTape):
                     store.end(log)
                 traces.setdefault(case["id"], []).append(log.pop("trace"))

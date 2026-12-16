@@ -113,7 +113,7 @@ def validate_case(case: dict) -> None:
         raise ValueError(f"{cid} 模式与数据版本不符")
     if case["split"] == "holdout" and not case.get("group_id"):
         raise ValueError(f"{cid} 留出集必须标出 group_id")
-    allowed = inventory(mode) if mode != "full" else None
+    allowed = inventory(mode) if mode in ("fixed", "fts") else None
     if "pool" in case:
         if set(case["pool"]) - allowed:
             raise ValueError(f"{cid} pool 中有未知固定候选")
@@ -123,8 +123,8 @@ def validate_case(case: dict) -> None:
         prefix = f"{cid} 第 {number} 轮"
         expected = turn["expected"]
         if case["category"].startswith("memory_"):
-            if mode != "fts" or not turn.get("actor") or "memory" not in expected:
-                raise ValueError(f"{prefix} 记忆用例需要 fts、actor 和 memory 断言")
+            if mode not in ("fts", "corpus") or not turn.get("actor") or "memory" not in expected:
+                raise ValueError(f"{prefix} 记忆用例需要 fts 或 corpus、actor 和 memory 断言")
             if turn.get("day", day) < day:
                 raise ValueError(f"{prefix} 日期不能倒退")
             day = turn.get("day", day)
@@ -133,6 +133,18 @@ def validate_case(case: dict) -> None:
         tools = expected.get("tools", {})
         output = expected.get("output", {})
         retrieval = expected.get("retrieval", {})
+        if {"covers", "step_source", "suggests"}.intersection(output) and mode != "corpus":
+            raise ValueError(f"{prefix} 下厨房断言仅用于 corpus")
+        if (
+            "status" in expected
+            and "memory" in expected
+            and expected["status"] != expected["memory"]["status"]
+        ):
+            raise ValueError(f"{prefix} 回答状态与记忆断言冲突")
+        if "covers" in output and not output.get("require_evidence"):
+            raise ValueError(f"{prefix} 库存覆盖需要原文证据")
+        if "suggests" in output and expected.get("status") != "clarify":
+            raise ValueError(f"{prefix} 相似菜名必须先澄清")
         if allowed is not None:
             labels = set(output.get("recipe_ids", [])) | set(output.get("acceptable_recipe_ids", []))
             labels.update(retrieval.get("all_of", []))

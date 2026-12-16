@@ -36,7 +36,7 @@
       "enum": ["human_written", "synthetic", "sanitized_feedback", "phase1"]
     },
     "mode": {
-      "enum": ["fixed", "fts", "full"]
+      "enum": ["fixed", "fts", "full", "corpus"]
     },
     "dataset_version": {"type": "string", "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$"},
     "turns": {
@@ -124,6 +124,7 @@
       "additionalProperties": false,
       "minProperties": 1,
       "properties": {
+        "status": {"enum":["ok","clarify","no_solution","error"]},
         "memory": {"$ref":"#/$defs/memory"},
         "intent": {
           "enum": [
@@ -283,6 +284,9 @@
       "additionalProperties": false,
       "minProperties": 1,
       "properties": {
+        "covers": {"type":"array","items":{"type":"string","pattern":"\\S"},"minItems":1,"uniqueItems":true},
+        "step_source": {"type":"array","minItems":2,"maxItems":2,"items":{"type":"integer","minimum":1}},
+        "suggests": {"type":"array","items":{"type":"string","pattern":"\\S"},"minItems":1,"uniqueItems":true},
         "dish_count": {"type": "integer", "minimum": 0},
         "names": {
           "type": "array",

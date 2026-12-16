@@ -27,7 +27,7 @@ from .runner import evaluate
 
 def parse_args(argv):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--mode", choices=["fixed", "fts", "full"])
+    parser.add_argument("--mode", choices=["fixed", "fts", "full", "corpus"])
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--suite", choices=sorted(SUITES))
     group.add_argument("--cases", type=Path, help="JSON、JSONL 或同一模式的一组 JSONL 所在目录")
@@ -56,6 +56,8 @@ def parse_args(argv):
 
 def run(parser, args):
     requested = resolve_mode(parser, args, None)
+    if requested == "corpus" and not args.cases:
+        raise ValueError("下厨房模式需要 --cases 指定与索引版本对应的题单")
     if requested == "full" and not args.cases:
         raise ValueError("完整模式需要为自己的库提供 --cases")
     suite = "custom" if args.cases else args.suite or requested or "fixed"
@@ -108,6 +110,8 @@ def run(parser, args):
     offline = mode == "fixed" or args.replay_candidates
     context = nullcontext((None, None, None)) if offline else runtime(mode, args)
     with context as (store, tokenizer, model):
+        if mode == "corpus":
+            config.update(retriever=store.method, index_version=store.index_version)
         if args.record_candidates or args.replay_candidates:
             store = CandidateTape(config, store=store, path=args.replay_candidates)
         report = evaluate(
