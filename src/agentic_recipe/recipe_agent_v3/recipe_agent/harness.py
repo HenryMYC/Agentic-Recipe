@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+import json
+import re
 from copy import deepcopy
 from dataclasses import dataclass
 from time import perf_counter
 from uuid import uuid4
 
 from .adaptation import is_edit_reply, Edit, describe, parse_edit, verify
-from .agent import Answer, plan_turn
+from .agent import Answer, plan_turn, _final_dish_obj_from_candidate
 from .context import parse_delta
 from .food_filter import candidate_violates_taboos
 from .llm import usage
@@ -72,10 +74,37 @@ def _state_diff(before, after):
         old, new = getattr(before, field), getattr(after, field)
         if old != new:
             changes[field] = {"before": old, "after": new}
-    for field in ("pending_slots", "pending_intent", "people", "pending_menu", "pending_edit"):
+    for field in (
+        "pending_slots",
+        "pending_intent",
+        "people",
+        "pending_menu",
+        "pending_edit",
+        "pending_search",
+    ):
         if getattr(before, field) != getattr(after, field):
             changes[field] = "changed"
     return changes
+
+
+def _confirm_search(task, position, state, tools):
+    if task["index_version"] != tools.index_version:
+        return Answer("菜谱库已更新，请重新查询。", "clarify")
+    if not 1 <= position <= len(task["ids"]):
+        state.pending_search = task
+        return Answer("请回复列表中的编号，或说“取消”。", "clarify")
+    rid = task["ids"][position - 1]
+    with tools.skills.use("how_to"):
+        ref = tools.lookup([rid])[rid]
+    if candidate_violates_taboos(ref, state.taboos, state.exceptions)[0]:
+        return Answer("这份菜谱与当前忌口冲突，请换一道菜。", "no_solution")
+    dish = _final_dish_obj_from_candidate(dict(recipe_id=rid, **ref), reason="根据你确认的菜名回查原菜谱")
+    state.last_task_intent = "how_to"
+    state.last_dish_query = ref["name"]
+    state.last_task_request = ref["name"] + "怎么做"
+    state.last_recipe_ids = [rid]
+    state.used_recipe_ids.add(rid)
+    return Answer(json.dumps({"dishes": [dish]}, ensure_ascii=False))
 
 
 def run_turn(
@@ -97,7 +126,17 @@ def run_turn(
     tools = ToolRuntime(store, budget, planner)
     committed = deepcopy(state)
     memory = MemoryTurn(committed, user_memory, day, tools.index_version)
-    intent, request, content = resume_operation(committed, text, tools.index_version)
+    search_task = committed.pending_search
+    committed.pending_search = None
+    choice = (
+        re.fullmatch(r"(?:选)?(?:第)?([0-9]{1,3}|[一二三四五六七八九])(?:个|道|号)?[。！!]?", text)
+        if search_task
+        else None
+    )
+    if choice or (search_task and text in ("取消", "算了")):
+        intent, request, content = "confirm_search", text, ""
+    else:
+        intent, request, content = resume_operation(committed, text, tools.index_version)
     edit = parse_edit(text)
     pending = committed.pending_edit
     committed.pending_edit = None
@@ -135,6 +174,14 @@ def run_turn(
         if memory.reply:
             route("clarify" if memory.status == "clarify" else "provide_info")
             answer = Answer(memory.reply, memory.status)
+        elif intent == "confirm_search":
+            if choice:
+                route("how_to")
+                pos = int(choice[1]) if choice[1].isdigit() else "零一二三四五六七八九".index(choice[1])
+                answer = _confirm_search(search_task, pos, draft, tools)
+            else:
+                route("cancel")
+                answer = Answer("已取消选择。")
         elif intent == "cancel_edit":
             route("cancel")
             answer = Answer("已取消改做建议，保留原菜单。")

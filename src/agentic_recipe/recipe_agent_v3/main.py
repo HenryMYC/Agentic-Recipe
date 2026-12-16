@@ -44,11 +44,6 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--memory-db", type=Path, help="可选的个人记忆 SQLite 文件")
     parser.add_argument("--trace-file", type=Path, help="追加脱敏 JSONL 执行记录")
     parser.add_argument("--log-file", "--log_file", type=Path)
-    from agentic_recipe.RAG.retrieval import METHODS
-
-    corpus = parser.add_argument_group("本地下厨房索引")
-    corpus.add_argument("--corpus-dir", type=Path, help="默认 outputs/xcf")
-    corpus.add_argument("--retriever", choices=METHODS, help="默认 chinese，向量与重排需安装 retrieval")
     add_runtime_args(parser)
     args = parser.parse_args(argv)
     mode = resolve_mode(parser, args, "fts")

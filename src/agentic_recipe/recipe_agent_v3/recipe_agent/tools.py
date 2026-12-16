@@ -149,6 +149,7 @@ class ToolRuntime:
         self.events = []
         self.eligible_ids = set()
         self.filtered = []
+        self.suggestions = []
         self.registry = {
             "search_recipes": self._search,
             "get_recipe": self._get,
@@ -171,6 +172,10 @@ class ToolRuntime:
                     event.update(
                         ids=[r["recipe_id"] for r in result], views=sorted(kwargs["views"]), k=kwargs["k"]
                     )
+                    if hasattr(result, "route"):
+                        event["route"] = result.route
+                        self.suggestions = getattr(result, "suggestions", [])
+                        event["suggestion_ids"] = [r["recipe_id"] for r in self.suggestions]
                 elif tool == "get_recipe":
                     event["ids"] = list(result)
                 return result
@@ -204,12 +209,20 @@ class ToolRuntime:
         ):
             raise ToolError("invalid_arguments")
         hits = _read(self.source.search, self.budget.timeout, query=query, views=views, k=k)
-        if not isinstance(hits, list) or not all(
+        suggestions = getattr(hits, "suggestions", [])
+        if (
+            not isinstance(hits, list)
+            or not isinstance(suggestions, list)
+            or len(suggestions) > k
+            or (hits and suggestions)
+        ):
+            raise ToolError("malformed")
+        if not all(
             _valid_recipe(r, "dish")
             and _valid_id(r.get("recipe_id"))
             and isinstance(r.get("score", 0), (int, float))
             and math.isfinite(r.get("score", 0))
-            for r in hits
+            for r in [*hits, *suggestions]
         ):
             raise ToolError("malformed")
         return hits

@@ -3,6 +3,7 @@
 from __future__ import annotations
 from typing import Any, Dict, List, Sequence, Set
 
+from agentic_recipe.ingredients import normalized as normalized_title
 from ....food_filter import filter_candidates_by_taboos
 from ....rag_store import retrieve_recipes
 from ....state import DialogueState
@@ -79,7 +80,7 @@ def find(tools, state, query, *, kind="dish", k=12, exclude=None, expand=True, s
     elif expand and tools.expand_queries:
         queries = [f"{query}怎么做", f"{query} 的做法", f"{query} 家常做法", f"{query} 详细做法", query]
     rows = retrieve_multi(tools, queries=queries, views=views, k=k, exclude_recipe_ids=exclude or set())
-    if not rows and not exclude and kind == "dish":
+    if not rows and not tools.suggestions and not exclude and kind == "dish":
         normalized = query.replace("大蒜", "蒜").replace("马铃薯", "土豆").replace("西红柿", "番茄")
         if normalized != query:
             rows = retrieve_multi(
@@ -93,3 +94,12 @@ def find(tools, state, query, *, kind="dish", k=12, exclude=None, expand=True, s
             raise ToolError("skill_dependency")
         return rows, []
     return eligible_candidates(tools, rows, state)
+
+
+def alternatives(tools, state):
+    """Filter original variants before asking the user to select one."""
+    rows, _ = eligible_candidates(tools, tools.suggestions, state)
+    unique = {}
+    for row in rows:
+        unique.setdefault(normalized_title(row["dish"]), row)
+    return list(unique.values())[:3]

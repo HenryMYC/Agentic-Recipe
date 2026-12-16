@@ -11,6 +11,11 @@ from .rag_store import RAGStore
 
 
 def add_runtime_args(parser: argparse.ArgumentParser) -> None:
+    from agentic_recipe.RAG.retrieval import METHODS
+
+    corpus = parser.add_argument_group("本地下厨房索引")
+    corpus.add_argument("--corpus-dir", type=Path, help="默认 outputs/xcf")
+    corpus.add_argument("--retriever", choices=METHODS, help="默认 chinese，向量与重排需安装 retrieval")
     paths = parser.add_argument_group("完整模式（需安装 full 并准备 v3 索引）")
     paths.add_argument("--model-path", "--model_path", type=Path)
     paths.add_argument("--db-path", "--db_path", type=Path)

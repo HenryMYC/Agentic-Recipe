@@ -128,6 +128,10 @@ def plan_turn(
         return Answer("你好，我可以帮你配菜单、查做法。\n" + _ask_for_slots(state), "clarify")
 
     taboos, pantry_items = delta.taboos, delta.pantry
+    if t in ("换个任务", "换个话题", "换一个任务", "换一个话题"):
+        state.clear_pending()
+        route("other")
+        return Answer("你想查一道菜的做法，还是用现有食材配菜单？", "clarify")
     if is_swap(t) or wants_new_from_text(t):
         if state.last_task_intent and state.last_task_request:
             route("swap")
@@ -321,6 +325,16 @@ def execute_intent(
         base = (dish_query or "").strip() or extract_dish_query(user_text)
         with store.skills.use("how_to") as search:
             cands, removed = search.find(store, state, base, exclude=exclude)
+            if not cands and not removed and not wants_new and store.suggestions:
+                alternatives = search.alternatives(store, state)
+                if alternatives:
+                    state.pending_search = dict(
+                        ids=[c["recipe_id"] for c in alternatives], index_version=store.index_version
+                    )
+                    choices = "、".join(f"{i}. {c['dish']}" for i, c in enumerate(alternatives, 1))
+                    return Answer(
+                        f"没有完全匹配的菜名。你想做哪一道？{choices}。请回复编号，或说“取消”。", "clarify"
+                    )
         logger.info("[how_to] retrieved=%s removed_by_taboos=%s", len(cands), len(removed))
 
         if not cands:
@@ -484,6 +498,7 @@ def agent_step(
     on_trace=None,
     user_memory=None,
     day=None,
+    planner="auto",
 ):
     """Backwards-compatible string interface for legacy scripts and evaluators."""
     from .harness import run_turn
@@ -498,6 +513,7 @@ def agent_step(
         on_intent=on_intent,
         user_memory=user_memory,
         day=day,
+        planner=planner,
     )
     if on_trace:
         on_trace(result.trace)

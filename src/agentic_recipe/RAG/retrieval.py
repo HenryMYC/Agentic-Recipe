@@ -11,7 +11,16 @@ from ..recipe_agent_v3.recipe_agent.rag_store import RAGStore, fuse_ranks
 from .corpus import FORMAT, file_hash, terms
 from .vectors import ENCODER, RERANKER, TEMPLATE, Model, check_openmp, model_fingerprint, passage
 
-METHODS = ("raw", "chinese", "dense", "hybrid", "rerank")
+METHODS = ("raw", "chinese", "dense", "hybrid", "rerank", "adaptive")
+
+
+class SearchResults(list):
+    """Unconfirmed suggestions never enter the list of eligible recipe IDs."""
+
+    def __init__(self, route):
+        super().__init__()
+        self.route = route
+        self.suggestions = []
 
 
 def verify_index(meta, corpus, encoder_hash, checksum, dimension, ids, expected):
@@ -29,7 +38,9 @@ def verify_index(meta, corpus, encoder_hash, checksum, dimension, ids, expected)
 
 
 class CorpusStore(RAGStore):
-    def __init__(self, root, method="chinese", *, encoder=ENCODER, reranker=RERANKER, device="auto"):
+    def __init__(
+        self, root, method="chinese", *, encoder=ENCODER, reranker=RERANKER, device="auto", suggestions=None
+    ):
         if method not in METHODS:
             raise ValueError("unknown retrieval method")
         root = Path(root)
@@ -47,8 +58,10 @@ class CorpusStore(RAGStore):
                 raise ValueError("corpus manifest mismatch")
             self.index_version = self.manifest["version"]
             self.method = method
+            self.order_by_title = True
+            self.allow_suggestions = method == "adaptive" if suggestions is None else suggestions
             self.cross = None
-            if method in ("dense", "hybrid", "rerank"):
+            if method in ("dense", "hybrid", "rerank", "adaptive"):
                 check_openmp()
                 import faiss
 
@@ -124,7 +137,49 @@ class CorpusStore(RAGStore):
         order = sorted(range(len(passages)), key=lambda j: (-scores[j], j))
         return [(hits[j][0], float(n - pos)) for pos, j in enumerate(order)] + hits[n:]
 
+    def adaptive(self, query, view, k):
+        if view not in {"how_to", "ingredient"} or not terms(query) or k <= 0:
+            return [], "empty"
+        lexical = self.lexical(query, view, max(k, 80))
+        if view == "ingredient":
+            return lexical[:k], "inventory"
+        title = normalized(query)
+        if lexical:
+            ids = [rid for rid, _ in lexical]
+            placeholders = ",".join("?" for _ in ids)
+            rows = self.conn.execute(
+                f"SELECT recipe_id,dish,name FROM recipes WHERE recipe_id IN ({placeholders})", ids
+            )
+            exact = {rid for rid, dish, name in rows if title in (normalized(dish), normalized(name))}
+            if exact:
+                # Keep the order inside both groups, including through skill score sorting.
+                ordered = sorted(lexical, key=lambda hit: hit[0] not in exact)
+                return [(rid, 1 / pos) for pos, (rid, _) in enumerate(ordered[:k], 1)], "exact"
+        hits = fuse_ranks(self.dense(query, max(k, 80)), lexical)
+        if self.order_by_title and hits:
+            # Prefer a short title covering the description over noisy ingredient hits.
+            # Limit to the fused head, without changing which IDs are retrieved.
+            head = hits[:20]
+            ids = [i for i, _ in head]
+            placeholders = ",".join("?" for _ in ids)
+            rows = self.conn.execute(
+                f"SELECT recipe_id,dish FROM recipes WHERE recipe_id IN ({placeholders})", ids
+            )
+            names = {rid: set(normalized(name)) for rid, name in rows}
+            letters = set(title)
+
+            def score(hit):
+                rid, prior = hit
+                name = names[rid]
+                return 2 * len(name & letters) / (len(name) + len(letters)) + 0.1 * prior
+
+            ordered = sorted(head, key=score, reverse=True) + hits[len(head) :]
+            hits = [(rid, 1 / i) for i, (rid, _) in enumerate(ordered, 1)]
+        return hits[:k], "semantic"
+
     def rank(self, query, view, method, k=80):
+        if method == "adaptive":
+            return self.adaptive(query, view, k)[0]
         if view not in {"how_to", "ingredient"} or not terms(query) or k <= 0:
             return []
         if method == "raw":
@@ -146,28 +201,49 @@ class CorpusStore(RAGStore):
         view = "ingredient" if "ingredient" in views else "how_to"
         if view == "how_to":
             query = re.sub(r"(?:怎么做|的做法|家常做法)$", "", query).strip()
-        hits = self.rank(query, view, self.method, max(k, 80))
+        route = self.method
+        if self.method == "adaptive":
+            hits, route = self.adaptive(query, view, max(k, 80))
+        else:
+            hits = self.rank(query, view, self.method, max(k, 80))
         rows = self.fetch_recipes([i for i, _ in hits])
         # Never substitute a loosely related dish on a named lookup.
         title = normalized(query)
-        selected = []
+        selected = SearchResults(route)
+        # A description can trigger a question, never an automatic substitution.
+        allow_suggestions = (
+            self.allow_suggestions
+            and len(title) >= 5
+            and re.search(r"用|怎么|一起|加|做的|的|口味|整条|裹|要|起来|出来|来炒", title)
+        )
+        overlap = {t for t in terms(query) if len(t) >= 2}
         for rid, score in hits:
             row = rows[rid]
-            if view == "how_to" and title not in (normalized(row.dish), normalized(row.name)):
-                continue
-            selected.append(
-                dict(
-                    qv_id=10 * rid + (2 if view == "ingredient" else 1),
-                    view=view,
-                    dish=row.dish,
-                    recipe_id=rid,
-                    name=row.name,
-                    ingredients=row.ingredients,
-                    steps=row.steps,
-                    score=score,
-                    query=query,
-                )
+            item = dict(
+                qv_id=10 * rid + (2 if view == "ingredient" else 1),
+                view=view,
+                dish=row.dish,
+                recipe_id=rid,
+                name=row.name,
+                ingredients=row.ingredients,
+                steps=row.steps,
+                score=score,
+                query=query,
             )
+            if view == "how_to" and title not in (normalized(row.dish), normalized(row.name)):
+                if (
+                    allow_suggestions
+                    and len(selected.suggestions) < k
+                    and (
+                        overlap.intersection(terms(row.dish))
+                        or len(set(title) & set(normalized(row.dish))) >= 3
+                    )
+                ):
+                    selected.suggestions.append(item)
+                continue
+            selected.append(item)
             if len(selected) == k:
                 break
+        if selected:
+            selected.suggestions.clear()
         return selected
