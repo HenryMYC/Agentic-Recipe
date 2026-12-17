@@ -65,6 +65,10 @@ jobs:
           python scripts/ablate_corpus.py --verify-report docs/reports/phase3.6-agent.json
           python scripts/eval_knowledge.py --verify
           python -m scripts.assess_reliability
+          python scripts/eval_product.py --verify
+          python -m scripts.audit_product --verify
+          python -m scripts.verify_product
+          python scripts/replay_product.py --out outputs/product-replay.json
       - name: Run unit and integration tests
         if: ${{ !cancelled() }}
         run: python -m pytest -q
@@ -85,4 +89,23 @@ jobs:
           path: |
             outputs/*.json
             outputs/*.md
+          if-no-files-found: warn
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - name: Install the wheel and browser test driver
+        run: python -m pip install '.[webtest]'
+      - name: Exercise desktop and mobile flows against a temporary HTTP server
+        run: python scripts/check_web.py --chrome "$(command -v google-chrome)" --out outputs/web
+      - uses: actions/upload-artifact@v6
+        if: ${{ !cancelled() }}
+        with:
+          name: recipe-web
+          path: outputs/web/
           if-no-files-found: warn
