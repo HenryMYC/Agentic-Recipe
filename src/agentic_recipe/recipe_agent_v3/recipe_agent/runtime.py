@@ -11,6 +11,15 @@ from .demo import build_demo_store
 from .rag_store import RAGStore
 
 
+def distinct_paths(*paths) -> bool:
+    """Prevent logs/snapshots writing into a database, even via an existing hard link."""
+    resolved = [Path(p).resolve() for p in paths if p and str(p) != ":memory:"]
+    if len(set(resolved)) != len(resolved):
+        return False
+    files = [p.stat() for p in resolved if p.exists()]
+    return len({(s.st_dev, s.st_ino) for s in files}) == len(files)
+
+
 def add_runtime_args(parser: argparse.ArgumentParser) -> None:
     from agentic_recipe.RAG.retrieval import METHODS
 

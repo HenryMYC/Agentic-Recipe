@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import random
 import sqlite3
 import sys
@@ -108,6 +109,8 @@ def run(parser, args):
     if (args.record_candidates or args.replay_candidates) and mode != "fts":
         raise ValueError("录制与逐轮回放仅支持示例库 FTS 模式")
     offline = mode == "fixed" or args.replay_candidates
+    if (offline or args.record_candidates) and (args.agent_model or os.getenv("RECIPE_AGENT_MODEL")):
+        raise ValueError("固定候选和录制回放不执行 MLX 决策，请移除模型参数和 RECIPE_AGENT_MODEL")
     context = nullcontext((None, None, None)) if offline else runtime(mode, args)
     with context as (store, tokenizer, model):
         if mode == "corpus":

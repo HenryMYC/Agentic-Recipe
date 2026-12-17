@@ -35,7 +35,7 @@ def test_ablation_replay(name, store):
         rows = report["rows"][arm]
         for case, row in zip(cases, rows, strict=True):
 
-            def cached(prompt, limit, counts, **kwargs):
+            def cached(prompt, limit, counts, row=row, **kwargs):
                 counts["calls"] += 1
                 if limit == 4:
                     return row["route"]
@@ -66,7 +66,7 @@ def test_gated_replay(model, store):
     actual = []
     for case, row in zip(json.loads(DATA.read_text()), report["rows"], strict=True):
 
-        def cached(prompt, limit, counts, **kwargs):
+        def cached(prompt, limit, counts, row=row, **kwargs):
             assert limit == 30 and row["calls"] == 1
             counts["calls"] += 1
             actual.append(row["id"])

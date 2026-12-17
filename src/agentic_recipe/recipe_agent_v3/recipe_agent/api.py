@@ -19,6 +19,8 @@ from fastapi import FastAPI, HTTPException, Header, Request
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from ... import __version__
+from .runtime import distinct_paths
 from .harness import run_turn
 from .memory import local_day, MemoryTurn
 from .tools import ToolRuntime, ToolError, Budget
@@ -225,11 +227,14 @@ def create_app() -> FastAPI:
             or len(set(tokens.values())) != len(tokens)
         ):
             raise ValueError("个人模式需要同时配置记忆库和每人独立的访问令牌")
+        trace = os.getenv("RECIPE_TRACE_FILE")
+        if not distinct_paths(path, Path(trace).expanduser() if trace else None):
+            raise ValueError("记忆库和 Trace 文件须分别保存")
         db = closing(MemoryStore(path)) if path else nullcontext()
         with (
             db as profiles,
             runtime(mode, args) as resources,
-            trace_sink(os.getenv("RECIPE_TRACE_FILE")) as emit,
+            trace_sink(trace) as emit,
         ):
             app.state.emit = emit
             app.state.profiles = profiles
@@ -242,7 +247,7 @@ def create_app() -> FastAPI:
                 app.state.sessions = None
                 app.state.resources = None
 
-    app = FastAPI(title="Recipe RAG Agent API", version="0.4.0", lifespan=lifespan)
+    app = FastAPI(title="Recipe RAG Agent API", version=__version__, lifespan=lifespan)
 
     def identity(auth):
         if app.state.profiles is None:

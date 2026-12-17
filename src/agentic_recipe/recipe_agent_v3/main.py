@@ -6,6 +6,7 @@ import argparse
 from contextlib import closing, nullcontext
 import json
 import logging
+import os
 from pathlib import Path
 import sqlite3
 import sys
@@ -16,7 +17,12 @@ if not __package__:  # Preserve python src/agentic_recipe/recipe_agent_v3/main.p
 from agentic_recipe.recipe_agent_v3.recipe_agent.memory_store import MemoryStore
 from agentic_recipe.recipe_agent_v3.recipe_agent.harness import run_turn
 from agentic_recipe.recipe_agent_v3.recipe_agent.renderer import render, try_parse_agent_json
-from agentic_recipe.recipe_agent_v3.recipe_agent.runtime import add_runtime_args, resolve_mode, runtime
+from agentic_recipe.recipe_agent_v3.recipe_agent.runtime import (
+    add_runtime_args,
+    distinct_paths,
+    resolve_mode,
+    runtime,
+)
 from agentic_recipe.recipe_agent_v3.recipe_agent.state import DialogueState
 
 
@@ -49,10 +55,15 @@ def main(argv: list[str] | None = None) -> int:
     mode = resolve_mode(parser, args, "fts")
     if (args.user_id is None) != (args.memory_db is None):
         parser.error("--memory-db 和 --user-id 须同时使用")
-    if args.demo and (mode != "fts" or args.session_file or args.memory_db):
+    if args.demo and (
+        mode != "fts"
+        or args.session_file
+        or args.memory_db
+        or args.agent_model
+        or os.getenv("RECIPE_AGENT_MODEL")
+    ):
         parser.error("--demo 使用独立的内存会话，不能指定外部模型或会话文件。")
-    paths = [x.resolve() for x in (args.session_file, args.log_file, args.trace_file, args.memory_db) if x]
-    if len(set(paths)) != len(paths):
+    if not distinct_paths(args.session_file, args.log_file, args.trace_file, args.memory_db):
         parser.error("会话、日志和 Trace 文件须分别保存。")
     if args.log_file:
         logging.basicConfig(filename=args.log_file, encoding="utf-8", level=logging.INFO)

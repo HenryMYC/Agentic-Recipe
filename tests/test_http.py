@@ -215,3 +215,24 @@ async def test_planner_idempotency_and_advice_contract(client):
     assert (await chat(client, "s", "第一道第几步放盐"))["evidence"][0]["recipe_id"] == menu["menu"][0][
         "recipe_id"
     ]
+
+
+@pytest.mark.parametrize("alias", ["same", "symlink", "hardlink"])
+async def test_memory_and_trace_must_be_distinct(tmp_path, monkeypatch, alias):
+    database = tmp_path / "profile.sqlite"
+    sink = tmp_path / "trace"
+    database.touch()
+    if alias == "same":
+        sink = database
+    elif alias == "symlink":
+        sink.symlink_to(database)
+    else:
+        sink.hardlink_to(database)
+    monkeypatch.setenv("RECIPE_MEMORY_DB", str(database))
+    monkeypatch.setenv("RECIPE_USER_TOKENS", json.dumps({"alice": secrets.token_hex(20)}))
+    monkeypatch.setenv("RECIPE_TRACE_FILE", str(sink))
+    app = create_app()
+    with pytest.raises(ValueError, match="须分别保存"):
+        async with app.router.lifespan_context(app):
+            pytest.fail("conflicting outputs were opened")
+    assert database.stat().st_size == 0

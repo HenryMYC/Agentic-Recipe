@@ -30,13 +30,13 @@ function button(label, fn, symbol, cls = "minor") {
   return e;
 }
 
-async function request(path, payload) {
+async function request(path, payload, authorization = token) {
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), 35000);
   try {
     const response = await fetch("/" + path, {
       method: payload ? "POST" : "GET",
-      headers: {"Content-Type":"application/json", ...(token ? {Authorization:"Bearer " + token} : {})},
+      headers: {"Content-Type":"application/json", ...(authorization ? {Authorization:"Bearer " + authorization} : {})},
       body: payload ? JSON.stringify(payload) : undefined,
       signal: abort.signal, cache: "no-store"
     });
@@ -199,7 +199,11 @@ async function submit(text, replay = false) {
       current.pending = null;
       if (error.status === 409) current.closed = true;
     }
-    if (error.status === 401) {token = ""; account();}
+    if (error.status === 401) {
+      busy = false;
+      disconnect();
+      return;
+    }
     notice(error.message,current.failed ? retry : fresh);
     if (!current.failed) $("#notice button").textContent = "新对话";
     $("#notice").className = "";
@@ -372,7 +376,17 @@ async function profile() {
     const {label,input} = field("食材或人数","如 花生");
     form("更新档案",[selection,label],()=>{
       const [,prefix,suffix] = types[selection.value];
-      return submit(prefix+input.value.trim()+(suffix||""));
+      const value = input.value.trim().replace(/\s*[,，、]\s*/g,"、");
+      const items = value.split("、");
+      const people = selection.value === "7";
+      if (people ? !/^(?:[1-9]\d?|[一二两三四五六七八九])$/.test(value) :
+          (items.some(item=>!item || item.length>16) || (Number(selection.value)>4 && items.length>1))) {
+        input.setCustomValidity(people ? "请输入 1 到 99 的人数" : "每项食材限 16 字，取消和忘记请逐项操作");
+        input.oninput = ()=>input.setCustomValidity("");
+        input.reportValidity();
+        return;
+      }
+      return submit(prefix+value+(suffix||""));
     });
     if (view.facts.length || view.feedback_count)
       panel.append(button("申请清空个人记忆",()=>submit("清空个人记忆"),"reset","textbtn"));
@@ -381,9 +395,19 @@ async function profile() {
   }
 }
 
+function disconnect() {
+  // Never replay an old account's pending request after a new sign-in.
+  token = "";
+  historyList = [];
+  fresh();
+  $("#account").textContent = "连接档案";
+  $("#scope").textContent = "需要访问令牌";
+  account();
+}
+
 function account() {
   if (dialog.open) dialog.close();
-  show("使用模式");
+  const version = show("使用模式");
   if (!capabilities?.personal) {
     panel.append(node("h3","本地访客"),node("p","每段对话的库存与档案独立。刷新后浏览器会清除对话列表，服务端闲置一小时后回收会话。"),
       node("p","跨会话记忆需要在服务端启用个人模式。"));
@@ -391,23 +415,25 @@ function account() {
   }
   if (token) {
     panel.append(node("p","已连接个人档案。退出会清除本页的令牌与对话记录。"),
-      button("退出账号",()=>{token=""; historyList=[]; fresh(); connect();},"lock"));
+      button("退出账号",disconnect,"lock"));
     return;
   }
   panel.append(node("p","请输入服务端配置的个人访问令牌。令牌仅保留在当前页面内存中。"));
   const {label,input} = field("访问令牌","个人令牌","password");
   const status = node("p",null,"error");
   form("连接档案",[label,status],async()=>{
-    token = input.value.trim();
+    const candidate = input.value.trim();
+    input.value = "";
+    if (!candidate) return;
     try {
-      await request("profile",{session_id:current.id});
+      await request("profile",{session_id:current.id},candidate);
+      if (!dialog.open || version !== panelVersion) return;
+      token = candidate;
       dialog.close();
       $("#account").textContent = "个人模式";
       $("#scope").textContent = "跨对话记忆已开启";
-      if (current.pending) retry();
     } catch (error) {
-      token = "";
-      status.textContent = error.message;
+      if (version === panelVersion) status.textContent = error.message;
     }
   });
 }
@@ -465,6 +491,12 @@ document.querySelectorAll("[data-action]").forEach(el=>el.onclick=()=>{
 document.querySelectorAll("[data-prompt]").forEach(el=>el.onclick=()=>submit(el.dataset.prompt));
 $("#shade").onclick=()=>document.body.classList.remove("opened");
 document.addEventListener("keydown",e=>{ if (e.key==="Escape") document.body.classList.remove("opened"); });
+dialog.addEventListener("close",()=>{
+  if (!dialog.open) {
+    panelVersion++;
+    panel.replaceChildren();
+  }
+});
 dialog.onclick = event => {if (event.target===dialog && event.clientX<dialog.getBoundingClientRect().left) dialog.close();};
 question.oninput = resize;
 question.onkeydown = e => {

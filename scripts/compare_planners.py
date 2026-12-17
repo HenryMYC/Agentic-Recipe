@@ -75,7 +75,7 @@ def compare(store, repeats):
         all_runs = [r["results"] for r in records if r["case"]["economy"] == mode]
         feasible = [r for r in all_runs if r["exact"]["ids"]]
 
-        def quality(run):
+        def quality(run, mode=mode):
             return (-run["missing"] if mode else 0, run["score"])
 
         totals = {}

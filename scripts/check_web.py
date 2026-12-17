@@ -121,7 +121,7 @@ def exercise(page, url, out):
     page.get_by_text("加入当前库存").click()
     expect(cards).to_have_count(2)
     page.locator(".chip[data-action=profile]").click()
-    page.locator("#body input").fill("鸡蛋")
+    page.locator("#body input").fill("花生, 鸡蛋")
     page.get_by_text("更新档案").click()
     expect(page.locator(".answer").last).to_contain_text("鸡蛋")
     ask("番茄炒蛋怎么做")
@@ -158,9 +158,14 @@ def exercise(page, url, out):
 
 def personal(page, url, token):
     page.goto(url, wait_until="networkidle")
+    page.locator("#body input").fill("wrong-token")
+    page.get_by_text("连接档案", exact=True).last.click()
+    expect(page.locator("#body .error")).to_contain_text("访问令牌无效")
+    expect(page.locator("#body input")).to_have_value("")
     page.locator("#body input").fill(token)
     page.get_by_text("连接档案", exact=True).last.click()
     expect(page.locator("#account")).to_have_text("个人模式")
+    expect(page.locator("input[type=password]")).to_have_count(0)
     page.locator("#question").fill("我对鸡蛋过敏")
     page.locator("#question").press("Enter")
     expect(page.locator(".answer")).to_contain_text("鸡蛋")
@@ -175,7 +180,16 @@ def personal(page, url, token):
     expect(page.locator("#account")).to_have_text("连接档案")
     expect(page.locator("#history button")).to_have_count(0)
     assert page.evaluate("localStorage.length + sessionStorage.length") == 0
-    print("Personal profile / new session / sign out OK")
+    page.locator("#body input").fill(token)
+    page.get_by_text("连接档案", exact=True).last.click()
+    expect(page.locator("#account")).to_have_text("个人模式")
+    page.route("**/chat", lambda route: route.fulfill(status=401), times=1)
+    page.locator("#question").fill("旧账号的请求")
+    page.locator("#question").press("Enter")
+    expect(page.locator("#account")).to_have_text("连接档案")
+    expect(page.locator("#history button")).to_have_count(0)
+    expect(page.locator("#body input")).to_have_value("")
+    print("Personal profile / new session / sign out / revoked token OK")
 
 
 def main():
