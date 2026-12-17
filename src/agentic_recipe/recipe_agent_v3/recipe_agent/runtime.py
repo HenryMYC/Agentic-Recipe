@@ -15,6 +15,7 @@ def add_runtime_args(parser: argparse.ArgumentParser) -> None:
 
     corpus = parser.add_argument_group("本地下厨房索引")
     corpus.add_argument("--corpus-dir", type=Path, help="默认 outputs/xcf")
+    corpus.add_argument("--knowledge-dir", type=Path, help="启用与菜谱版本匹配的只读知识库")
     corpus.add_argument("--retriever", choices=METHODS, help="默认 chinese，向量与重排需安装 retrieval")
     paths = parser.add_argument_group("完整模式（需安装 full 并准备 v3 索引）")
     paths.add_argument("--model-path", "--model_path", type=Path)
@@ -27,7 +28,12 @@ def add_runtime_args(parser: argparse.ArgumentParser) -> None:
 def resolve_mode(parser: argparse.ArgumentParser, args: argparse.Namespace, default: str) -> str:
     # Existing invocations with model/index flags still select the full pipeline.
     explicit = any([args.model_path, args.db_path, args.faiss_path, args.meta_path, args.emb_model])
-    if args.mode == "corpus" or getattr(args, "corpus_dir", None) or getattr(args, "retriever", None):
+    if (
+        getattr(args, "knowledge_dir", None)
+        or args.mode == "corpus"
+        or getattr(args, "corpus_dir", None)
+        or getattr(args, "retriever", None)
+    ):
         if explicit or args.mode not in (None, "corpus"):
             parser.error("下厨房索引参数不可与 demo 或外部生成模型参数混用")
         return "corpus"
@@ -41,7 +47,11 @@ def runtime(mode: str, args: argparse.Namespace):
     if mode == "corpus":
         from ...RAG.retrieval import CorpusStore
 
-        store = CorpusStore(args.corpus_dir or Path("outputs/xcf"), args.retriever or "chinese")
+        store = CorpusStore(
+            args.corpus_dir or Path("outputs/xcf"),
+            args.retriever or "chinese",
+            knowledge_dir=getattr(args, "knowledge_dir", None),
+        )
         try:
             yield store, None, None
         finally:

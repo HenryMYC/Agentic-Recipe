@@ -1,0 +1,146 @@
+{
+  "summary": {
+    "balanced": {
+      "total": 60,
+      "feasible": 60,
+      "methods": {
+        "greedy": {
+          "optimal": 53,
+          "score": 15.75,
+          "covered": 4.083,
+          "missing": 5.383,
+          "diverse": 2.883,
+          "preference": 0.333,
+          "evaluated": 29.917
+        },
+        "beam": {
+          "optimal": 59,
+          "score": 15.983,
+          "covered": 4.083,
+          "missing": 5.267,
+          "diverse": 2.883,
+          "preference": 0.333,
+          "evaluated": 61.933
+        },
+        "exact": {
+          "optimal": 60,
+          "score": 16.083,
+          "covered": 4.083,
+          "missing": 5.233,
+          "diverse": 2.883,
+          "preference": 0.367,
+          "evaluated": 258.467
+        }
+      }
+    },
+    "economy": {
+      "total": 60,
+      "feasible": 59,
+      "methods": {
+        "greedy": {
+          "optimal": 34,
+          "score": 16.085,
+          "covered": 3.915,
+          "missing": 4.814,
+          "diverse": 2.831,
+          "preference": 0.475,
+          "evaluated": 30.508
+        },
+        "beam": {
+          "optimal": 54,
+          "score": 16.22,
+          "covered": 3.814,
+          "missing": 4.475,
+          "diverse": 2.695,
+          "preference": 0.712,
+          "evaluated": 63.644
+        },
+        "exact": {
+          "optimal": 59,
+          "score": 15.915,
+          "covered": 3.712,
+          "missing": 4.407,
+          "diverse": 2.712,
+          "preference": 0.746,
+          "evaluated": 363.356
+        }
+      }
+    }
+  },
+  "example": {
+    "case": {
+      "pantry": [
+        "燕麦",
+        "青菜",
+        "鸡胸肉",
+        "鸡蛋"
+      ],
+      "size": 4,
+      "context": "，喜欢蒜",
+      "economy": true
+    },
+    "pool": [
+      111,
+      122,
+      118,
+      119,
+      104,
+      106,
+      116
+    ],
+    "results": {
+      "exact": {
+        "ids": [
+          111,
+          104,
+          106,
+          116
+        ],
+        "method": "exact",
+        "candidates": 7,
+        "evaluated": 35,
+        "economy": true,
+        "score": 6,
+        "covered": 2,
+        "missing": 7,
+        "diverse": 4,
+        "preference": 2
+      },
+      "greedy": {
+        "ids": [
+          122,
+          118,
+          104,
+          106
+        ],
+        "method": "greedy",
+        "candidates": 7,
+        "evaluated": 22,
+        "economy": true,
+        "score": 7,
+        "covered": 3,
+        "missing": 8,
+        "diverse": 4,
+        "preference": 0
+      },
+      "beam": {
+        "ids": [
+          111,
+          104,
+          106,
+          116
+        ],
+        "method": "beam",
+        "candidates": 7,
+        "evaluated": 44,
+        "economy": true,
+        "score": 6,
+        "covered": 2,
+        "missing": 7,
+        "diverse": 4,
+        "preference": 2
+      }
+    }
+  },
+  "sha256": "fe6e696409f96e3751618acc015e4ea50a7336f07c036fe7a5f15f645da338e6"
+}

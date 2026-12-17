@@ -6,6 +6,8 @@ import json
 import re
 from pathlib import Path
 
+from ..knowledge.catalog import Catalog, RULE_VERSION, title_key
+from ..knowledge.constraints import VERSION
 from ..ingredients import normalized
 from ..recipe_agent_v3.recipe_agent.rag_store import RAGStore, fuse_ranks
 from .corpus import FORMAT, file_hash, terms
@@ -39,12 +41,22 @@ def verify_index(meta, corpus, encoder_hash, checksum, dimension, ids, expected)
 
 class CorpusStore(RAGStore):
     def __init__(
-        self, root, method="chinese", *, encoder=ENCODER, reranker=RERANKER, device="auto", suggestions=None
+        self,
+        root,
+        method="chinese",
+        *,
+        encoder=ENCODER,
+        reranker=RERANKER,
+        device="auto",
+        suggestions=None,
+        knowledge_dir=None,
     ):
         if method not in METHODS:
             raise ValueError("unknown retrieval method")
         root = Path(root)
         super().__init__(root / "rag.db")
+        self.catalog = None
+        self.knowledge_version = VERSION
         try:
             self.conn.execute("PRAGMA query_only=ON")
             row = self.conn.execute("SELECT document FROM corpus_meta").fetchone()
@@ -57,6 +69,9 @@ class CorpusStore(RAGStore):
             ):
                 raise ValueError("corpus manifest mismatch")
             self.index_version = self.manifest["version"]
+            if knowledge_dir is not None:
+                self.catalog = Catalog(knowledge_dir, self.index_version)
+                self.knowledge_version = RULE_VERSION
             self.method = method
             self.order_by_title = True
             self.allow_suggestions = method == "adaptive" if suggestions is None else suggestions
@@ -93,6 +108,17 @@ class CorpusStore(RAGStore):
         except Exception:
             self.close()
             raise
+
+    def close(self):
+        if self.catalog:
+            self.catalog.close()
+        super().close()
+
+    def references(self, ids):
+        return {
+            rid: dict(name=r.dish, original_title=r.name, ingredients=r.ingredients, steps=r.steps)
+            for rid, r in self.fetch_recipes(ids).items()
+        }
 
     def lexical(self, query, view, k, raw=False):
         if raw:
@@ -202,10 +228,15 @@ class CorpusStore(RAGStore):
         if view == "how_to":
             query = re.sub(r"(?:怎么做|的做法|家常做法)$", "", query).strip()
         route = self.method
-        if self.method == "adaptive":
+        exact = self.catalog.lookup(query) if self.catalog and view == "how_to" else []
+        if exact:
+            hits, route = [(rid, 1 / i) for i, rid in enumerate(exact[: max(80, k)], 1)], "entity"
+        elif self.method == "adaptive":
             hits, route = self.adaptive(query, view, max(k, 80))
         else:
             hits = self.rank(query, view, self.method, max(k, 80))
+        if self.catalog:
+            hits, dish_ids = self.catalog.enrich(query, hits, route == "semantic")
         rows = self.fetch_recipes([i for i, _ in hits])
         # Never substitute a loosely related dish on a named lookup.
         title = normalized(query)
@@ -230,7 +261,10 @@ class CorpusStore(RAGStore):
                 score=score,
                 query=query,
             )
-            if view == "how_to" and title not in (normalized(row.dish), normalized(row.name)):
+            if self.catalog:
+                item["dish_id"] = dish_ids[rid]
+            alias = self.catalog and title_key(query) == title_key(row.dish)
+            if view == "how_to" and not alias and title not in (normalized(row.dish), normalized(row.name)):
                 if (
                     allow_suggestions
                     and len(selected.suggestions) < k

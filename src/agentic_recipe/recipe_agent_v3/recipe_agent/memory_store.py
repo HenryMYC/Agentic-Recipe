@@ -12,6 +12,7 @@ from threading import RLock
 from uuid import uuid4
 
 from .food_filter import canonical_food
+from ...knowledge.constraints import canonical
 
 
 class ProfileConflict(RuntimeError):
@@ -31,7 +32,11 @@ class Fact:
 
     @property
     def key(self):
-        return canonical_food(self.entity)
+        return (
+            canonical(canonical_food(self.entity))
+            if self.category in {"allergy", "avoid", "allow", "exception"}
+            else canonical_food(self.entity)
+        )
 
 
 @dataclass

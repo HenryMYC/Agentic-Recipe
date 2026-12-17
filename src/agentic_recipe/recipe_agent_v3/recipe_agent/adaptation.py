@@ -79,10 +79,11 @@ def originals():
 
 
 def verify(proposal, edit, tools, state):
+    catalog = getattr(tools.source, "catalog", None)
     rid = proposal["source_id"]
     if (
         rid not in tools.eligible_ids
-        or tools.index_version != "demo-v1"
+        or (tools.index_version != "demo-v1" and not catalog)
         or proposal["index_version"] != tools.index_version
     ):
         raise ToolError("invalid_edit_source")
@@ -92,6 +93,27 @@ def verify(proposal, edit, tools, state):
         raise ToolError("taboo")
     if not edit.dish and (state.last_recipe_ids != [rid] or state.index_version != tools.index_version):
         raise ToolError("invalid_edit_source")
+    if catalog:
+        from ...knowledge.catalog import title_key
+
+        if edit.dish and title_key(edit.dish) not in {
+            title_key(source["name"]),
+            title_key(source.get("original_title", "")),
+        }:
+            raise ToolError("invalid_edit_source")
+        expected = tools.call("get_substitution", sources={rid: source}, old=edit.old, new=edit.new).get(
+            rid
+        )
+        if not expected or proposal != dict(expected, index_version=tools.index_version):
+            raise ToolError("edit_mismatch")
+        if candidate_violates_taboos(proposal, [*state.taboos, edit.old], state.exceptions)[0]:
+            raise ToolError("taboo")
+        return dict(
+            recipe_id=rid,
+            index_version=tools.index_version,
+            step_ids=expected["changed_steps"],
+            kind="original_before_edit",
+        )
     if edit.dish and edit.dish not in accepted_titles().get(rid, ()):
         raise ToolError("invalid_edit_source")
     rule = RULES.get((rid, edit.old, edit.new))

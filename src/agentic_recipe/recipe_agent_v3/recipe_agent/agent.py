@@ -329,7 +329,9 @@ def execute_intent(
                 alternatives = search.alternatives(store, state)
                 if alternatives:
                     state.pending_search = dict(
-                        ids=[c["recipe_id"] for c in alternatives], index_version=store.index_version
+                        ids=[c["recipe_id"] for c in alternatives],
+                        index_version=store.index_version,
+                        knowledge_version=store.knowledge_version,
                     )
                     choices = "、".join(f"{i}. {c['dish']}" for i, c in enumerate(alternatives, 1))
                     return Answer(
@@ -338,6 +340,10 @@ def execute_intent(
         logger.info("[how_to] retrieved=%s removed_by_taboos=%s", len(cands), len(removed))
 
         if not cands:
+            if any(x["reason"] == "unknown" for x in store.filtered):
+                return Answer(
+                    "无法核实部分用料是否符合限制，已排除不确定做法。请确认配料或换一道菜。", "no_solution"
+                )
             if removed:
                 return Answer("当前找到的做法都含有忌口食材，请换一道菜。", "no_solution")
             return Answer("没有找到匹配的做法，请试试其他菜名。", "no_solution")
@@ -373,6 +379,8 @@ def execute_intent(
         logger.info("[menu] retrieved=%s removed_by_taboos=%s", len(cands), len(removed))
 
         if not cands:
+            if any(x["reason"] == "unknown" for x in store.filtered):
+                return Answer("无法核实部分用料是否符合限制，请补充其他食材。", "no_solution")
             if removed:
                 return Answer(
                     "检索到的候选都含有忌口食材，暂时没有合适的菜。请补充其他食材。", "no_solution"

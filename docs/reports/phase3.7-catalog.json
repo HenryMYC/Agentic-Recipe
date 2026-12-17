@@ -1,0 +1,17 @@
+{
+  "corpus": "5aedfaa3fbfda821c77b2e15de621c2b709558796aa97836dee59208e89b2e57",
+  "rules": "c2c189ba4c4f3267fd338ed5d280c4422a982aadaa61b3dbb04bbc1900f19fe5",
+  "counts": {
+    "ingredient_rows": 478045,
+    "mention_rows": 384460,
+    "exact_rows": 249085,
+    "recipes": 57370,
+    "substitutions": 91,
+    "variant_candidates": 182,
+    "food_entities": 244,
+    "titles": 30020,
+    "dish_entities": 29957,
+    "unknown_terms": 30239
+  },
+  "sha256": "53a05b8b2fbafdd40f83e572beb076faafaa59a144bec3ecd3b7c9c61466f8c4"
+}

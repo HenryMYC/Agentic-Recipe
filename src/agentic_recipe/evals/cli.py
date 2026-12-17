@@ -111,7 +111,11 @@ def run(parser, args):
     context = nullcontext((None, None, None)) if offline else runtime(mode, args)
     with context as (store, tokenizer, model):
         if mode == "corpus":
-            config.update(retriever=store.method, index_version=store.index_version)
+            config.update(
+                knowledge_version=store.knowledge_version,
+                retriever=store.method,
+                index_version=store.index_version,
+            )
         if args.record_candidates or args.replay_candidates:
             store = CandidateTape(config, store=store, path=args.replay_candidates)
         report = evaluate(

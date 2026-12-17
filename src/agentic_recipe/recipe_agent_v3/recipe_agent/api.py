@@ -151,14 +151,18 @@ def _default_rag_paths(root: Path) -> dict[str, Path]:
 
 def _runtime_config():
     paths = ("MODEL_PATH", "DB_PATH", "FAISS_PATH", "META_PATH", "EMB_MODEL")
-    wants_corpus = bool(os.getenv("RECIPE_CORPUS_DIR") or os.getenv("RECIPE_RETRIEVER"))
+    wants_corpus = bool(
+        os.getenv("RECIPE_KNOWLEDGE_DIR") or os.getenv("RECIPE_CORPUS_DIR") or os.getenv("RECIPE_RETRIEVER")
+    )
     external = any(os.getenv(k) for k in paths)
     mode = os.getenv("RECIPE_MODE") or ("corpus" if wants_corpus else "full" if external else "fts")
     if (mode == "corpus" and external) or (wants_corpus and mode != "corpus"):
         raise ValueError("下厨房索引参数不可与 demo 或外部生成模型参数混用")
     if mode == "corpus":
         return mode, Namespace(
-            corpus_dir=os.getenv("RECIPE_CORPUS_DIR"), retriever=os.getenv("RECIPE_RETRIEVER")
+            knowledge_dir=os.getenv("RECIPE_KNOWLEDGE_DIR") or None,
+            corpus_dir=os.getenv("RECIPE_CORPUS_DIR"),
+            retriever=os.getenv("RECIPE_RETRIEVER"),
         )
     if mode != "full":
         return mode, Namespace()
@@ -234,7 +238,11 @@ def create_app() -> FastAPI:
                 device=str(getattr(model, "device", "cpu")),
                 mode=app.state.mode,
                 **(
-                    {"retriever": store.method, "index_version": store.index_version}
+                    {
+                        "knowledge_version": store.knowledge_version,
+                        "retriever": store.method,
+                        "index_version": store.index_version,
+                    }
                     if app.state.mode == "corpus"
                     else {}
                 ),

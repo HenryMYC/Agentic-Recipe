@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from time import perf_counter
 from uuid import uuid4
 
+from ...knowledge.constraints import VERSION
 from .adaptation import is_edit_reply, Edit, describe, parse_edit, verify
 from .agent import Answer, plan_turn, _final_dish_obj_from_candidate
 from .context import parse_delta
@@ -88,8 +89,11 @@ def _state_diff(before, after):
 
 
 def _confirm_search(task, position, state, tools):
-    if task["index_version"] != tools.index_version:
-        return Answer("菜谱库已更新，请重新查询。", "clarify")
+    if (
+        task["index_version"] != tools.index_version
+        or task.get("knowledge_version") != tools.knowledge_version
+    ):
+        return Answer("菜谱库或知识规则已更新，请重新查询。", "clarify")
     if not 1 <= position <= len(task["ids"]):
         state.pending_search = task
         return Answer("请回复列表中的编号，或说“取消”。", "clarify")
@@ -142,7 +146,14 @@ def run_turn(
     committed.pending_edit = None
     if not edit and pending and text in ("取消", "算了"):
         intent = "cancel_edit"
-    elif not edit and pending and not intent and is_edit_reply(text):
+    elif (
+        not edit
+        and pending
+        and not intent
+        and pending.get("index_version") == tools.index_version
+        and pending.get("knowledge_version") == tools.knowledge_version
+        and (is_edit_reply(text) or (getattr(store, "catalog", None) and store.catalog.recognizes(text)))
+    ):
         edit = Edit(text, pending["old"], pending["new"], "")
     if edit:
         intent, content = "adapt", edit.remaining
@@ -194,7 +205,12 @@ def run_turn(
                 answer = Answer(describe(proposal))
             else:
                 if status == "clarify":
-                    draft.pending_edit = dict(old=edit.old, new=edit.new)
+                    draft.pending_edit = dict(
+                        old=edit.old,
+                        new=edit.new,
+                        index_version=tools.index_version,
+                        knowledge_version=tools.knowledge_version,
+                    )
                 answer = Answer(reply, status)
         elif intent:
             route(intent)
@@ -263,6 +279,7 @@ def run_turn(
     trace = dict(
         trace_id=uuid4().hex,
         harness_version="3",
+        knowledge_version=getattr(store, "knowledge_version", VERSION),
         skills=tools.skills.events,
         plan=tools.skills.plan,
         memory=memory_trace,
@@ -274,6 +291,7 @@ def run_turn(
         tools=tools.events,
         tool_calls=len(tools.events),
         filtered=tools.filtered,
+        constraints=tools.constraint_events,
         model=counters,
         warnings=warnings,
         ms=round((perf_counter() - start) * 1000, 3),

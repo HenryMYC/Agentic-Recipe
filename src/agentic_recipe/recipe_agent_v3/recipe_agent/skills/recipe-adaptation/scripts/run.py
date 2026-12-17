@@ -15,6 +15,24 @@ def propose(edit, state, tools):
         return None, "clarify", "请指定要修改的菜名。"
     if not ids:
         return None, "no_solution", "没有找到指定的原菜谱。"
+    catalog = getattr(tools.source, "catalog", None)
+    if catalog:
+        allergies = [f.entity for f in tools.memory.facts if f.category == "allergy"]
+        sources = {
+            rid: ref
+            for rid, ref in tools.lookup(ids[:4]).items()
+            if not candidate_violates_taboos(ref, allergies)[0]
+        }
+        if sources:
+            patches = tools.call("get_substitution", sources=sources, old=edit.old, new=edit.new)
+            for rid in ids:
+                patch = patches.get(rid)
+                if (
+                    patch
+                    and not candidate_violates_taboos(patch, [*state.taboos, edit.old], state.exceptions)[0]
+                ):
+                    return dict(patch, index_version=tools.index_version), "ok", ""
+        return None, "no_solution", "缺少可核验的替换规则或存在饮食限制，请换一道菜。"
     rid = next((rid for rid in ids if (rid, edit.old, edit.new) in RULES), None)
     if not rid or tools.index_version != "demo-v1":
         return None, "no_solution", "没有与原菜谱匹配的改做规则，无法可靠地修改这项食材。"

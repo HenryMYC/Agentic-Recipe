@@ -6,7 +6,8 @@ import json
 import re
 
 from .agent import Answer, _final_dish_obj_from_candidate
-from .food_filter import candidate_violates_taboos, canonical_food
+from ...knowledge.constraints import decide
+from .food_filter import canonical_food
 from .state import DialogueState, PendingMenu
 from .tools import ToolRuntime
 
@@ -77,8 +78,13 @@ def _conflict(state, ids, refs, skip=None):
     for pos, rid in enumerate(ids, 1):
         if pos - 1 == skip:
             continue
-        violates, hits = candidate_violates_taboos(refs[rid], state.taboos, state.exceptions)
-        if violates:
+        result = decide(refs[rid], state.taboos, state.exceptions)
+        if result.status == "UNKNOWN":
+            return Answer(
+                f"第{'一二三四'[pos - 1]}道菜的配料无法确认是否符合忌口，需要一起替换吗？", "clarify"
+            )
+        if result.status == "REJECT":
+            hits = result.path[:1]
             return Answer(
                 f"第{'一二三四'[pos - 1]}道{refs[rid]['name']}含有{'、'.join(hits)}，与忌口冲突。需要一起替换吗？",
                 "clarify",

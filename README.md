@@ -2,7 +2,7 @@
 
 中文菜谱检索与多轮菜单规划助手。用户可以分几轮补充食材和忌口，临时换菜，或查询某道菜的做法。每道推荐菜都带有可回查的 `recipe_id`，配料和步骤直接取自检索记录。改做建议单独标注原菜谱与变更步骤。
 
-**[Phase 3.6 自适应检索与消融](docs/phase3.6.md) · [Phase 3.5 下厨房检索](docs/phase3.5.md) · [Phase 3 技能与实测](docs/phase3.md) · [Phase 2.5 个人记忆](docs/phase2.5.md) · [Phase 2 Harness 验收](docs/phase2.md) · [72 秒终端演示](docs/demo/phase1.mp4) · [Phase 1 设计与验收](docs/phase1.md) · [Phase 1.5 评测报告](docs/phase1.5.md) · [技术方案](docs/agent-design.md) · [交付进度](docs/roadmap.md)**
+**[Phase 3.7 菜谱知识与分级评测](docs/phase3.7.md) · [Phase 3.6 自适应检索与消融](docs/phase3.6.md) · [Phase 3.5 下厨房检索](docs/phase3.5.md) · [Phase 3 技能与实测](docs/phase3.md) · [Phase 2.5 个人记忆](docs/phase2.5.md) · [Phase 2 Harness 验收](docs/phase2.md) · [72 秒终端演示](docs/demo/phase1.mp4) · [Phase 1 设计与验收](docs/phase1.md) · [Phase 1.5 评测报告](docs/phase1.5.md) · [技术方案](docs/agent-design.md) · [交付进度](docs/roadmap.md)**
 
 ## 先跑一段对话
 
@@ -43,13 +43,27 @@ python -m agentic_recipe.RAG.corpus --verify-mirror
 agentic-recipe --mode corpus -q '我不吃葱，番茄炒蛋怎么做'
 ```
 
-`corpus` 默认启用中文 FTS5，沿用 Harness、个人记忆与菜单规划。在 64 道手写检索开发题上，中文分视图首位命中 51 题，融合检索前五命中 59 题。需要 BGE-M3、FAISS、融合或重排时，见[构建、六组实测与限制](docs/phase3.5.md)。真实库尚未提供逐条改做规则与营养标签。原始数据、模型权重和索引保留在本地。
+`corpus` 默认启用中文 FTS5，沿用 Harness、个人记忆与菜单规划。在 64 道手写检索开发题上，中文分视图首位命中 51 题，融合检索前五命中 59 题。需要 BGE-M3、FAISS、融合或重排时，见[构建、六组实测与限制](docs/phase3.5.md)。真实库的改做功能需另建知识库，暂无可靠营养标签。原始数据、模型权重和索引保留在本地。
 
 ## 自适应检索与菜名澄清
 
 准备好向量索引后，通过 `--mode corpus --retriever adaptive` 试用。输入“用可乐焖的鸡翅怎么做”，从候选里回复“第一个”，再问“第一道第一步是什么”。相似菜名需要确认后才会进入菜单。
 
-在 64 道检索开发题上，前五命中 61 道，向量检索调用 16 次。另有 60 个下厨房多轮与单轮开发任务，通过 55 个。独立留出题仍待复核。见[实验分组、失败案例与复现命令](docs/phase3.6.md)。
+在 64 道检索开发题上，前五命中 61 道，向量检索调用 16 次。Phase 3.6 在 60 个下厨房多轮与单轮开发任务中通过 55 个。独立留出题仍待复核。见[实验分组、失败案例与复现命令](docs/phase3.6.md)。
+
+## 菜谱知识与食材替换
+
+准备好下厨房语料索引后，在本地构建一次独立知识库。已有同版本知识库时跳过第一行。
+
+```bash
+python -m agentic_recipe.knowledge.catalog
+agentic-recipe --knowledge-dir outputs/knowledge -q '凉拌黄瓜把香醋换成米醋'
+python scripts/eval_knowledge.py --verify
+```
+
+新规则会区分明确冲突和来源不确定，两类都从硬限制候选中排除。默认不加载知识库，指定目录后启用菜名归一化、语义候选重排和 63 份凉拌菜谱上的 91 条醋类替换。规则覆盖有限，无法保证过敏安全。
+
+在原 60 道开发题上，自适应检索加知识库通过 **56/60**。分级标注仍待独立复核。见[五道失败分析、模型评审对照和运行步骤](docs/phase3.7.md)。
 
 ## 回归结果
 

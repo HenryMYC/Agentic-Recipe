@@ -4,7 +4,7 @@ from __future__ import annotations
 from typing import Any, Dict, List, Sequence, Set
 
 from agentic_recipe.ingredients import normalized as normalized_title
-from ....food_filter import filter_candidates_by_taboos
+from agentic_recipe.knowledge.constraints import decide
 from ....rag_store import retrieve_recipes
 from ....state import DialogueState
 from ....tools import ToolRuntime
@@ -55,15 +55,26 @@ def retrieve_multi(
 
 def eligible_candidates(store, cands: List[dict], state: DialogueState):
     # Two versions of one dish may disagree about an excluded ingredient.
-    kept, removed = filter_candidates_by_taboos(cands, state.taboos, state.exceptions)
+    kept, removed = [], []
+    for row in cands:
+        result = decide(row, state.taboos, state.exceptions)
+        if result.status == "ALLOW":
+            kept.append(row)
+            continue
+        rid = row["recipe_id"]
+        removed.append((rid, list(result.path[:1])))
+        store.filtered.append(dict(id=rid, reason="unknown" if result.status == "UNKNOWN" else "taboo"))
+        store.constraint_events.append(
+            dict(id=rid, status=result.status, field=result.field, rule=result.reason)
+        )
     if store.memory:
         kept = store.memory.rank(kept)
-    store.filtered.extend({"id": rid, "reason": "taboo"} for rid, _ in removed)
     by_dish = {}
     for candidate in kept:
-        if candidate["dish"] in by_dish:
+        key = candidate.get("dish_id") or candidate["dish"]
+        if key in by_dish:
             store.filtered.append({"id": candidate["recipe_id"], "reason": "same_dish"})
-        by_dish.setdefault(candidate["dish"], candidate)
+        by_dish.setdefault(key, candidate)
     return list(by_dish.values()), removed
 
 

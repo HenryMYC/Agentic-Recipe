@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from typing import Dict, List, Sequence, Tuple
 
+from ...knowledge.constraints import decide, CLOSURE, canonical, SYNONYMS
 from ...ingredients import ALIASES, ingredient
 from .utils import dedup_keep_order
 
@@ -82,7 +83,7 @@ TABOO_SYNONYMS: Dict[str, List[str]] = {
 }
 
 
-def expand_taboos(taboos: Sequence[str]) -> List[str]:
+def expand_taboos(taboos: Sequence[str], *, include_categories=True) -> List[str]:
     """
     Expand taboo items into keyword list used for substring matching.
     If taboo is unknown, keep itself as keyword.
@@ -93,6 +94,9 @@ def expand_taboos(taboos: Sequence[str]) -> List[str]:
         if not t:
             continue
         kws.append(t)
+        if include_categories:
+            kws.extend(sorted(name for name, path in CLOSURE.items() if canonical(t) in path))
+            kws.extend(sorted(k for k, v in SYNONYMS.items() if len(k) > 1 and canonical(t) in CLOSURE[v]))
         if t in TABOO_SYNONYMS:
             kws.extend(TABOO_SYNONYMS[t])
         else:
@@ -118,24 +122,8 @@ def text_hits_keywords(text: str, keywords: Sequence[str]) -> List[str]:
 def candidate_violates_taboos(
     candidate: dict, taboos: Sequence[str], exceptions=None
 ) -> Tuple[bool, List[str]]:
-    """
-    Check a retrieved candidate dict (with 'ingredients' and 'steps') against taboos.
-    Returns (violates, hits).
-    """
-    if not taboos:
-        return (False, [])
-
-    keywords = []
-    for taboo in taboos:
-        # Exceptions only narrow one category. An independent restriction still applies.
-        allowed = (exceptions or {}).get(canonical_food(taboo), [])
-        keywords.extend(k for k in expand_taboos([taboo]) if not any(x in k for x in allowed))
-    ing_text = " ".join(candidate.get("ingredients") or [])
-    step_text = " ".join(candidate.get("steps") or [])
-    all_text = " ".join([candidate.get("name") or "", candidate.get("dish") or "", ing_text, step_text])
-
-    hits = text_hits_keywords(all_text, keywords)
-    return (len(hits) > 0, hits)
+    decision = decide(candidate, taboos, exceptions)
+    return decision.status != "ALLOW", list(decision.path[:1])
 
 
 def filter_candidates_by_taboos(

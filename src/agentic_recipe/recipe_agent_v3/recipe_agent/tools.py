@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from threading import BoundedSemaphore
 from time import perf_counter
 
+from ...knowledge.constraints import VERSION
 from .food_filter import candidate_violates_taboos, pantry_food
 from .rag_store import RecipeSource
 
@@ -140,8 +141,9 @@ class ToolRuntime:
     def __init__(self, source: RecipeSource, budget: Budget, planner="auto"):
         from .skills import Skills
 
-        self.skills = Skills(planner)
+        self.skills = Skills(planner, knowledge=getattr(source, "catalog", None) is not None)
         self.source = source
+        self.knowledge_version = getattr(source, "knowledge_version", VERSION)
         self.index_version = source.index_version
         self.expand_queries = source.expand_queries
         self.budget = budget
@@ -149,10 +151,12 @@ class ToolRuntime:
         self.events = []
         self.eligible_ids = set()
         self.filtered = []
+        self.constraint_events = []
         self.suggestions = []
         self.registry = {
             "search_recipes": self._search,
             "get_recipe": self._get,
+            "get_substitution": self._substitution,
             "validate_menu": validate_menu,
         }
 
@@ -176,7 +180,7 @@ class ToolRuntime:
                         event["route"] = result.route
                         self.suggestions = getattr(result, "suggestions", [])
                         event["suggestion_ids"] = [r["recipe_id"] for r in self.suggestions]
-                elif tool == "get_recipe":
+                elif tool in ("get_recipe", "get_substitution"):
                     event["ids"] = list(result)
                 return result
             except (TimeoutError, ConnectionError) as exc:
@@ -226,6 +230,12 @@ class ToolRuntime:
         ):
             raise ToolError("malformed")
         return hits
+
+    def _substitution(self, sources, old, new):
+        catalog = getattr(self.source, "catalog", None)
+        if not catalog or not 1 <= len(sources) <= 4 or set(sources) - self.eligible_ids:
+            raise ToolError("invalid_edit_source")
+        return _read(catalog.substitutions, self.budget.timeout, sources=sources, old=old, new=new)
 
     def lookup(self, ids):
         refs = self.call("get_recipe", ids=ids, lookup=True)

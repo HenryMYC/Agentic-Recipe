@@ -4,12 +4,15 @@ from __future__ import annotations
 
 from copy import deepcopy
 
+from agentic_recipe.knowledge.constraints import VERSION
 from agentic_recipe.recipe_agent_v3.recipe_agent.rag_store import RAGStore
 
 
 class EvaluationSource:
     def __init__(self, store: RAGStore | None, fixtures: list[dict], limit: int | None, faults=()):
         self.store = store
+        self.catalog = getattr(store, "catalog", None)
+        self.knowledge_version = getattr(store, "knowledge_version", VERSION)
         self.index_version = store.index_version if store is not None else "fixed-v1"
         self.lookups: list[int] = []
         self.fixtures = fixtures
