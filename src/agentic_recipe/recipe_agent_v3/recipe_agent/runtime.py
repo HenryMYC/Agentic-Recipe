@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -13,6 +14,9 @@ from .rag_store import RAGStore
 def add_runtime_args(parser: argparse.ArgumentParser) -> None:
     from agentic_recipe.RAG.retrieval import METHODS
 
+    parser.add_argument("--agent-model", type=Path, help="本地 MLX 权重目录，启用受限工具决策")
+    parser.add_argument("--agent-python", help="已安装 mlx-lm 的解释器")
+    parser.add_argument("--agent-timeout", type=float, help="单次模型调用秒数，含排队")
     corpus = parser.add_argument_group("本地下厨房索引")
     corpus.add_argument("--corpus-dir", type=Path, help="默认 outputs/xcf")
     corpus.add_argument("--knowledge-dir", type=Path, help="启用与菜谱版本匹配的只读知识库")
@@ -44,6 +48,26 @@ def resolve_mode(parser: argparse.ArgumentParser, args: argparse.Namespace, defa
 
 @contextmanager
 def runtime(mode: str, args: argparse.Namespace):
+    model = getattr(args, "agent_model", None) or os.getenv("RECIPE_AGENT_MODEL")
+    if model and mode == "full":
+        raise ValueError("外部 full 模式不能再启用 MLX 决策")
+    with _resources(mode, args) as resources:
+        if not model:
+            yield resources
+            return
+        from .generator import LocalGenerator
+
+        python = getattr(args, "agent_python", None) or os.getenv("RECIPE_AGENT_PYTHON")
+        timeout = getattr(args, "agent_timeout", None)
+        with LocalGenerator(
+            model, python, timeout if timeout is not None else os.getenv("RECIPE_AGENT_TIMEOUT", "12")
+        ) as generator:
+            resources[0].generator = generator
+            yield resources
+
+
+@contextmanager
+def _resources(mode: str, args: argparse.Namespace):
     if mode == "corpus":
         from ...RAG.retrieval import CorpusStore
 

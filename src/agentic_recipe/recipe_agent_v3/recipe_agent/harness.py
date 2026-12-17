@@ -13,6 +13,7 @@ from ...knowledge.constraints import VERSION
 from .adaptation import is_edit_reply, Edit, describe, parse_edit, verify
 from .agent import Answer, plan_turn, _final_dish_obj_from_candidate
 from .context import parse_delta
+from .decisions import Decisions
 from .food_filter import candidate_violates_taboos
 from .llm import usage
 from .memory import MemoryTurn
@@ -166,6 +167,7 @@ def run_turn(
     menu, evidence, warnings = [], [], []
     adaptation = proposal = None
     counters = dict(calls=0, input_tokens=0, output_tokens=0)
+    tools.decisions = Decisions(store, counters, warnings)
     token = usage.set(counters)
 
     def route(value):
@@ -197,6 +199,8 @@ def run_turn(
             route("cancel")
             answer = Answer("已取消改做建议，保留原菜单。")
         elif edit:
+            if tools.decisions.generator:
+                tools.decisions.route(text, draft, "adapt", edit)
             route("adapt")
             with tools.skills.use("adapt") as skill:
                 proposal, status, reply = skill.propose(edit, deepcopy(draft), tools)
@@ -293,6 +297,7 @@ def run_turn(
         filtered=tools.filtered,
         constraints=tools.constraint_events,
         model=counters,
+        decisions=tools.decisions.events,
         warnings=warnings,
         ms=round((perf_counter() - start) * 1000, 3),
     )

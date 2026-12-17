@@ -15,7 +15,7 @@ from .rag_store import RecipeSource
 
 # One read at a time, even after the caller has stopped waiting. Bound queued work too.
 _WORKER = ThreadPoolExecutor(max_workers=1, thread_name_prefix="recipe-read")
-_SLOTS = BoundedSemaphore(4)
+_SLOTS = BoundedSemaphore(8)
 _VIEWS = {"ingredient", "how_to", "keyword", "health"}
 
 

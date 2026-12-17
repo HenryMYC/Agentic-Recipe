@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 from argparse import Namespace
-from collections import OrderedDict
 from contextlib import asynccontextmanager, closing, nullcontext
-from dataclasses import dataclass, field
+from copy import deepcopy
+from time import perf_counter
 import json
 import secrets
 import logging
@@ -15,11 +15,16 @@ from typing import Literal
 from threading import Lock
 from uuid import uuid4
 
-from fastapi import FastAPI, HTTPException, Header
+from fastapi import FastAPI, HTTPException, Header, Request
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from .harness import run_turn
-from .memory import local_day
+from .memory import local_day, MemoryTurn
+from .tools import ToolRuntime, ToolError, Budget
+from .sessions import Sessions, Session
+from .telemetry import rates, summarize, trace_sink, http_event
+from .food_filter import candidate_violates_taboos
 from .memory_store import MemoryStore, ProfileConflict
 from .renderer import render
 from .runtime import runtime
@@ -50,16 +55,31 @@ class ChatResponse(BaseModel):
     adaptation: dict | None = None
     evidence: list[dict]
     warnings: list[str]
+    context: dict
+    trace: dict
+    closed: bool = False
 
 
 class ResetRequest(BaseModel):
-    session_id: str
+    session_id: str = Field(..., min_length=1, max_length=128)
 
 
-@dataclass
-class Session:
-    state: DialogueState = field(default_factory=DialogueState)
-    responses: OrderedDict = field(default_factory=OrderedDict)
+class EvidenceRequest(ResetRequest):
+    trace_id: str = Field(..., min_length=1, max_length=64)
+    recipe_id: int = Field(..., gt=0, strict=True)
+
+
+def _context(state):
+    return dict(
+        pantry=state.pantry,
+        taboos=state.taboos,
+        people=state.people,
+        exceptions=state.exceptions,
+        active_ids=state.last_recipe_ids,
+        invalid_ids=state.invalid_recipe_ids,
+        can_undo=bool(state.history),
+        pending=sorted(state.pending_slots),
+    )
 
 
 def _project_root() -> Path:
@@ -179,12 +199,14 @@ def _runtime_config():
 
 
 def create_app() -> FastAPI:
-    sessions: dict[tuple[str, str], Session] = {}
-    lock = Lock()
+    # Legacy Hugging Face generation shares mutable sampler and device state.
+    legacy_lock = Lock()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         mode, args = _runtime_config()
+        app.state.sessions = Sessions()
+        app.state.prices = rates()
         path = os.getenv("RECIPE_MEMORY_DB")
         tokens = json.loads(os.getenv("RECIPE_USER_TOKENS", "{}"))
         if (
@@ -204,7 +226,12 @@ def create_app() -> FastAPI:
         ):
             raise ValueError("个人模式需要同时配置记忆库和每人独立的访问令牌")
         db = closing(MemoryStore(path)) if path else nullcontext()
-        with db as profiles, runtime(mode, args) as resources:
+        with (
+            db as profiles,
+            runtime(mode, args) as resources,
+            trace_sink(os.getenv("RECIPE_TRACE_FILE")) as emit,
+        ):
+            app.state.emit = emit
             app.state.profiles = profiles
             app.state.tokens = tokens
             app.state.resources = resources
@@ -212,10 +239,10 @@ def create_app() -> FastAPI:
             try:
                 yield
             finally:
-                sessions.clear()
+                app.state.sessions = None
                 app.state.resources = None
 
-    app = FastAPI(title="Recipe RAG Agent API", version="0.2.0", lifespan=lifespan)
+    app = FastAPI(title="Recipe RAG Agent API", version="0.4.0", lifespan=lifespan)
 
     def identity(auth):
         if app.state.profiles is None:
@@ -226,38 +253,140 @@ def create_app() -> FastAPI:
                     return app.state.profiles.user(name)
         raise HTTPException(401, "Valid bearer token required")
 
+    @app.middleware("http")
+    async def response_headers(request, call_next):
+        measured = request.url.path in ("/chat", "/profile", "/reset", "/evidence")
+        started = perf_counter()
+        status = 500
+        try:
+            response = await call_next(request)
+            status = response.status_code
+        finally:
+            if measured and request.method == "POST":
+                event = http_event(request, status, started)
+                logger.info("recipe_trace %s", json.dumps(event))
+                if app.state.emit:
+                    from starlette.concurrency import run_in_threadpool
+
+                    await run_in_threadpool(app.state.emit, event)
+        if measured:
+            response.headers["Cache-Control"] = "no-store"
+        if request.url.path == "/":
+            response.headers["Content-Security-Policy"] = (
+                "default-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'"
+            )
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        return response
+
     @app.get("/health")
     def health():
-        with lock:
-            store, _, model = app.state.resources
-            if app.state.mode == "corpus":
-                model = store.embedder
+        store, _, model = app.state.resources
+        if app.state.mode == "corpus":
+            model = store.embedder
+        return dict(
+            ok=True,
+            sessions=app.state.sessions.count(),
+            device=str(getattr(model, "device", "cpu")),
+            mode=app.state.mode,
+            **(
+                dict(
+                    knowledge_version=store.knowledge_version,
+                    retriever=store.method,
+                    index_version=store.index_version,
+                )
+                if app.state.mode == "corpus"
+                else {}
+            ),
+        )
+
+    @app.get("/capabilities")
+    def capabilities():
+        store, _, model = app.state.resources
+        return dict(
+            mode=app.state.mode,
+            personal=app.state.profiles is not None,
+            engine="mlx"
+            if getattr(store, "generator", None)
+            else "legacy"
+            if model is not None
+            else "rules",
+            retriever=getattr(store, "method", app.state.mode),
+            adaptation=app.state.mode == "fts" or getattr(store, "catalog", None) is not None,
+        )
+
+    def scope(user, sid):
+        return app.state.sessions.acquire((user.owner if user else "anonymous", sid))
+
+    @app.post("/profile")
+    def profile(req: ResetRequest, authorization: str | None = Header(None)):
+        user = identity(authorization)
+        with scope(user, req.session_id) as slot:
+            state = deepcopy(slot.session.state) if slot.session else DialogueState()
+            view = MemoryTurn(state, user, local_day(), app.state.resources[0].index_version)
+            view.apply(state, "/memory", None)
             return dict(
-                ok=True,
-                sessions=len(sessions),
-                device=str(getattr(model, "device", "cpu")),
-                mode=app.state.mode,
-                **(
-                    {
-                        "knowledge_version": store.knowledge_version,
-                        "retriever": store.method,
-                        "index_version": store.index_version,
-                    }
-                    if app.state.mode == "corpus"
-                    else {}
-                ),
+                context=_context(state),
+                state_version=state.state_version,
+                memory_version=view.profile.version,
+                feedback_count=len(view.profile.feedback),
+                facts=[
+                    dict(
+                        category=f.category,
+                        entity=f.entity,
+                        scope=f.scope,
+                        subject=f.subject,
+                        starts_on=f.starts_on,
+                    )
+                    for f in view.facts
+                ],
+            )
+
+    @app.post("/evidence")
+    def evidence(req: EvidenceRequest, authorization: str | None = Header(None)):
+        user = identity(authorization)
+        with scope(user, req.session_id) as slot:
+            session = slot.session
+            record = session and session.citations.get((req.trace_id, req.recipe_id))
+            if not record:
+                raise HTTPException(404, "Unknown citation")
+            citation, date, version, restrictions = record
+            state, store = session.state, app.state.resources[0]
+
+            def stale():
+                return (
+                    date != local_day()
+                    or version != state.memory_version
+                    or (user and version != user.read().version)
+                    or restrictions != (state.taboos, state.exceptions)
+                    or citation["index_version"] != store.index_version
+                )
+
+            if stale():
+                raise HTTPException(409, "Stale citation")
+            try:
+                ref = ToolRuntime(store, Budget()).call("get_recipe", ids=[req.recipe_id])[req.recipe_id]
+            except ToolError as exc:
+                raise HTTPException(503, "Source unavailable") from exc
+            if stale() or candidate_violates_taboos(ref, state.taboos, state.exceptions)[0]:
+                raise HTTPException(409, "Restricted citation")
+            return dict(
+                **citation,
+                name=ref.get("original_title") or ref["name"],
+                ingredients=ref["ingredients"],
+                steps=ref["steps"],
             )
 
     @app.post("/reset")
     def reset(req: ResetRequest, authorization: str | None = Header(None)):
         user = identity(authorization)
-        with lock:
-            if sessions.pop((user.owner if user else "anonymous", req.session_id), None) is not None:
+        with scope(user, req.session_id) as slot:
+            if slot.session is not None:
+                slot.session = None
                 return {"ok": True}
             return {"ok": False, "error": "unknown_session"}
 
     @app.post("/chat", response_model=ChatResponse)
-    def chat(req: ChatRequest, authorization: str | None = Header(None)):
+    def chat(req: ChatRequest, request: Request, authorization: str | None = Header(None)):
         user = identity(authorization)
         text = req.text.strip()
         if not text:
@@ -266,8 +395,13 @@ def create_app() -> FastAPI:
         owner_key = (user.owner if user else "anonymous", sid)
         key = req.request_id
         payload = (text, req.render, req.expected_version, req.planner)
-        with lock:
-            session = sessions.get(owner_key) or Session()
+        start = perf_counter()
+        with (
+            app.state.sessions.acquire(owner_key) as slot,
+            legacy_lock if app.state.mode == "full" else nullcontext(),
+        ):
+            wait_ms = 1000 * (perf_counter() - start)
+            session = slot.session or Session()
             if key and key in session.responses:
                 previous, response, date, restrictions = session.responses[key]
                 if previous != payload:
@@ -279,6 +413,8 @@ def create_app() -> FastAPI:
                     or (user and user.read().version != response.memory_version)
                 ):
                     raise HTTPException(409, "profile changed since original response")
+                request.state.replay = True
+                request.state.trace_id = response.trace_id
                 return response
             if req.expected_version is not None and req.expected_version != session.state.state_version:
                 raise HTTPException(409, "stale state_version")
@@ -294,15 +430,32 @@ def create_app() -> FastAPI:
                 )
             except ProfileConflict as exc:
                 raise HTTPException(409, "profile changed during request") from exc
-            logger.info("recipe_trace %s", json.dumps(result.trace))
+            trace = summarize(result.trace, wait_ms, app.state.prices)
+            request.state.trace_id = result.trace["trace_id"]
+            request.state.trace = trace
             raw = result.raw
             if raw == "__EXIT__":
-                sessions.pop(owner_key, None)
+                slot.session = None
                 raw = "已退出当前会话。"
             else:
-                sessions[owner_key] = session
+                slot.session = session
+                for citation in result.evidence:
+                    session.citations[(result.trace["trace_id"], citation["recipe_id"])] = (
+                        citation,
+                        day,
+                        result.trace["memory"]["version"],
+                        (session.state.taboos, session.state.exceptions),
+                    )
+                while len(session.citations) > 64:
+                    session.citations.popitem(last=False)
             response = ChatResponse(
-                session_id=sid, raw=raw, rendered=render(raw) if req.render else None, **result.fields()
+                trace=trace,
+                context=_context(session.state),
+                closed=slot.session is None,
+                session_id=sid,
+                raw=raw,
+                rendered=render(raw) if req.render else None,
+                **result.fields(),
             )
             if key:
                 session.responses[key] = (
@@ -315,6 +468,7 @@ def create_app() -> FastAPI:
                     session.responses.popitem(last=False)
             return response
 
+    app.mount("/", StaticFiles(directory=Path(__file__).with_name("web"), html=True), name="web")
     return app
 
 

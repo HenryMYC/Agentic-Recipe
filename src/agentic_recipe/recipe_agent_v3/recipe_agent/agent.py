@@ -150,9 +150,23 @@ def plan_turn(
             route("swap")
             return Answer("请先说想做的菜，或告诉我现有食材。", "clarify")
 
-    if is_howto_query(t) or is_menu_request(t):
+    task = "how_to" if is_howto_query(t) else "menu" if is_menu_request(t) else ""
+    query = extract_dish_query(t) if task == "how_to" else ""
+    if store.decisions.generator and (
+        task
+        or not (
+            state.pending_intent
+            or state.pending_slots
+            or taboos
+            or pantry_items
+            or delta.consumed
+            or delta.people
+        )
+    ):
+        task, query = store.decisions.route(t, state, task)
+    if task in {"how_to", "menu"}:
         state.clear_pending()
-        if is_howto_query(t):
+        if task == "how_to":
             route("how_to")
             return execute_intent(
                 state,
@@ -161,7 +175,7 @@ def plan_turn(
                 model,
                 intent="how_to",
                 user_text=t,
-                dish_query=extract_dish_query(t),
+                dish_query=query,
                 wants_new=False,
                 llm_cfg=llm_cfg,
             )
@@ -349,6 +363,19 @@ def execute_intent(
             return Answer("没有找到匹配的做法，请试试其他菜名。", "no_solution")
 
         best = cands[0]
+        if store.decisions.generator and not wants_new:
+            from agentic_recipe.ingredients import normalized
+
+            # Exact title/alias matches take precedence over semantic variants.
+            if normalized(base) != normalized(best["dish"]):
+                groups = [
+                    [c]
+                    for c in cands[:4]
+                    if c.get("personal") == best.get("personal")
+                    and normalized(base) in normalized(c["dish"])
+                ]
+                if groups and groups[0][0] == best:
+                    best = store.decisions.select(user_text, groups, store.skills, "how_to")[0]
         obj = {"dishes": [_final_dish_obj_from_candidate(best, reason="来自菜谱库检索结果，按原步骤整理")]}
         state.last_task_intent = "how_to"
         state.last_task_request = user_text
@@ -376,6 +403,8 @@ def execute_intent(
                     store, state, pantry_str, kind="pantry", k=max(24, n * 12), exclude=exclude
                 )
             picked = planner.plan(store.skills, cands, pantry, n, user_text)
+            if not wants_new:
+                picked = store.decisions.menu(user_text, picked, cands, store.skills, planner, pantry, n)
         logger.info("[menu] retrieved=%s removed_by_taboos=%s", len(cands), len(removed))
 
         if not cands:
