@@ -2,9 +2,26 @@
 
 中文菜谱检索与多轮菜单规划助手。用户可以分几轮补充食材和忌口，临时换菜，或查询某道菜的做法。每道推荐菜都带有可回查的 `recipe_id`，配料和步骤直接取自检索记录。改做建议单独标注原菜谱与变更步骤。
 
-**[Phase 3.8 可靠性与模型对照](docs/phase3.8.md) · [Phase 3.7 菜谱知识与分级评测](docs/phase3.7.md) · [Phase 3.6 自适应检索与消融](docs/phase3.6.md) · [Phase 3.5 下厨房检索](docs/phase3.5.md) · [Phase 3 技能与实测](docs/phase3.md) · [Phase 2.5 个人记忆](docs/phase2.5.md) · [Phase 2 Harness 验收](docs/phase2.md) · [72 秒终端演示](docs/demo/phase1.mp4) · [Phase 1 设计与验收](docs/phase1.md) · [Phase 1.5 评测报告](docs/phase1.5.md) · [技术方案](docs/agent-design.md) · [交付进度](docs/roadmap.md)**
+**[Phase 4 产品与实验](docs/phase4.md) · [Phase 3.8 可靠性与模型对照](docs/phase3.8.md) · [Phase 3.7 菜谱知识与分级评测](docs/phase3.7.md) · [Phase 3.6 自适应检索与消融](docs/phase3.6.md) · [Phase 3.5 下厨房检索](docs/phase3.5.md) · [Phase 3 技能与实测](docs/phase3.md) · [Phase 2.5 个人记忆](docs/phase2.5.md) · [Phase 2 Harness 验收](docs/phase2.md) · [72 秒终端演示](docs/demo/phase1.mp4) · [Phase 1 设计与验收](docs/phase1.md) · [Phase 1.5 评测报告](docs/phase1.5.md) · [技术方案](docs/agent-design.md) · [交付进度](docs/roadmap.md)**
 
-## 先跑一段对话
+## 打开知味厨房
+
+在仓库根目录使用 Python 3.10+，执行以下命令后打开 [本地页面](http://127.0.0.1:8000/)。网页随 Python 包一起安装，无需 Node、外部 API 或模型密钥。
+
+```bash
+python -m pip install -e '.[api]'
+python -m uvicorn agentic_recipe.recipe_agent_v3.recipe_agent.api:app --host 127.0.0.1 --port 8000 --workers 1
+```
+
+点「配菜单」，把第二道换掉，再点「撤销换菜」。用「做法与原文」核对引用步骤，用「执行轨迹」检查工具调用、过滤和耗时。个人档案默认只在当前会话有效。
+
+![知味厨房的本地对话页面](docs/demo/phase4/home-1380.png)
+
+[移动端菜单](docs/demo/phase4/menu-390.png) · [步骤证据](docs/demo/phase4/evidence-1380.png) · [执行轨迹](docs/demo/phase4/trace-390.png) · [七轮回放](docs/reports/phase4-demo.json)
+
+**模式选择**　默认打开 24 道自写菜谱和规则执行器。可独立启用下厨房索引、个人记忆或本地 Qwen3 工具决策。真实库的 60 道开发题上，规则和模型增强组均通过 56 道，4B 的路由冲突少于 0.6B。基础演示保留速度更快的规则模式。[配置、成本、并发和失败归因](docs/phase4.md)说明适用范围与复现步骤。
+
+## 从命令行跑一段对话
 
 在仓库根目录使用 Python 3.10+ 和启用 FTS5 的 SQLite。默认模式只用 Python 标准库和随包提供的 [24 道自写菜谱](src/agentic_recipe/recipe_agent_v3/recipe_agent/demo_recipes.json)。无需 API Key、模型、GPU 或外部菜谱库。
 
@@ -108,12 +125,7 @@ agentic-recipe --trace-file outputs/turns.jsonl \
 
 第一轮得到 `#104` 和 `#106`，第二轮保留 `#104` 并换入 `#107`，第三轮按 ID 回查番茄豆腐汤第 2 步。加上 `--json` 可查看状态版本、菜品位置、缺料、步骤证据和追踪 ID。
 
-在相同演示库上，[Phase 2 回归](docs/reports/phase2.json)通过 **63/63 个场景、121/121 轮**，比[首测](evals/baselines/phase2.json)多通过 18 个场景。固定候选回放的实际 SQLite 查询为 0。[开发集](docs/reports/phase2-dev.json)通过 30/30，已用于调试。独立留出集和完整模型尚未测量。见[执行预算、失败恢复、HTTP 幂等验证与回放命令](docs/phase2.md)。
-
-```bash
-python -m pip install -e '.[api]'
-python -m uvicorn agentic_recipe.recipe_agent_v3.recipe_agent.api:app --host 127.0.0.1 --port 8000 --workers 1
-```
+在相同演示库上，[Phase 2 回归](docs/reports/phase2.json)通过 **63/63 个场景、121/121 轮**，比[首测](evals/baselines/phase2.json)多通过 18 个场景。固定候选回放的实际 SQLite 查询为 0。[开发集](docs/reports/phase2-dev.json)通过 30/30，已用于调试。独立留出集尚未冻结。完整索引的模型实验见 [Phase 4](docs/phase4.md)。见[执行预算、失败恢复、HTTP 幂等验证与回放命令](docs/phase2.md)。
 
 ## Phase 2.5 · 换个会话，记住谁在吃饭
 
@@ -153,7 +165,7 @@ agentic-recipe --json -q '把蒜香拍黄瓜里的蒜换成姜'
 | [忌口过滤](src/agentic_recipe/recipe_agent_v3/recipe_agent/food_filter.py) | 核对菜名、配料和步骤，再对可用候选按菜名去重 |
 | [评测器](src/agentic_recipe/recipe_agent_v3/README_agent_eval.md) | 每段会话独立初始化，记录每轮状态、输出、调用数与失败原因 |
 
-默认模式使用规则和小型词表，支持整轮换菜、按位置替换、撤销与追问。菜单可包含库存之外的辅料，忌口匹配不能提供过敏安全保证。完整索引、留出实验与 Web 前端仍在[后续计划](docs/roadmap.md)中。
+默认模式使用规则和小型词表，支持整轮换菜、按位置替换、撤销与追问。菜单可包含库存之外的辅料，忌口匹配不能提供过敏安全保证。完整索引与 Web 对话已接入。留出复核和后续工程工作见[交付清单](docs/roadmap.md)。
 
 ## 可选模型和历史实验
 
