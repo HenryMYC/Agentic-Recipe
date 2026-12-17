@@ -10,30 +10,71 @@ from __future__ import annotations
 
 from typing import Dict, List, Sequence, Tuple
 
+from ...knowledge.constraints import decide, CLOSURE, canonical, SYNONYMS
+from ...ingredients import ALIASES, ingredient
 from .utils import dedup_keep_order
 
 
-_ALIASES = {"西红柿": "番茄", "马铃薯": "土豆", "鸡胸": "鸡胸肉", "大蒜": "蒜"}
+_ALIASES = {**ALIASES, "鸡胸": "鸡胸肉"}
 
 
 def canonical_food(item: str) -> str:
     return _ALIASES.get(item, item)
 
 
+def pantry_food(item: str) -> str:
+    return canonical_food(ingredient(item))
+
+
 # A small synonym map. Extend as needed.
 TABOO_SYNONYMS: Dict[str, List[str]] = {
     "番茄": ["番茄", "西红柿"],
-    "土豆": ["土豆", "马铃薯"],
+    "土豆": ["土豆", "马铃薯", "洋芋"],
+    "西兰花": ["西兰花", "西蓝花"],
+    "鸡胸肉": ["鸡胸肉", "鸡胸脯肉"],
     "猪肉": [
-        "猪肉", "五花肉", "里脊", "梅花肉", "猪排", "猪蹄", "猪肝", "猪腰", "猪肚", "猪血",
-        "培根", "火腿", "腊肠", "香肠", "猪肉末", "肉馅", "肉末", "叉烧",
+        "猪肉",
+        "五花肉",
+        "里脊",
+        "梅花肉",
+        "猪排",
+        "猪蹄",
+        "猪肝",
+        "猪腰",
+        "猪肚",
+        "猪血",
+        "培根",
+        "火腿",
+        "腊肠",
+        "香肠",
+        "猪肉末",
+        "肉馅",
+        "肉末",
+        "叉烧",
         "排骨",  # ambiguous but safer
     ],
     "牛肉": ["牛肉", "牛腩", "牛里脊", "肥牛", "牛排", "牛腱", "牛筋"],
     "羊肉": ["羊肉", "羊排", "羊腿", "羊蝎子", "羊腩"],
     "海鲜": [
-        "海鲜", "虾", "虾仁", "蟹", "鱼", "贝", "鱿鱼", "章鱼", "海参", "蛤蜊",
-        "扇贝", "生蚝", "鲍鱼", "带鱼", "黄花鱼", "三文鱼", "金枪鱼", "鳕鱼", "鱼籽"
+        "海鲜",
+        "虾",
+        "虾仁",
+        "蟹",
+        "鱼",
+        "贝",
+        "鱿鱼",
+        "章鱼",
+        "海参",
+        "蛤蜊",
+        "扇贝",
+        "生蚝",
+        "鲍鱼",
+        "带鱼",
+        "黄花鱼",
+        "三文鱼",
+        "金枪鱼",
+        "鳕鱼",
+        "鱼籽",
     ],
     "花生": ["花生", "花生酱"],
     "乳制品": ["牛奶", "奶油", "黄油", "芝士", "奶酪", "酸奶", "乳酪", "炼乳"],
@@ -42,7 +83,7 @@ TABOO_SYNONYMS: Dict[str, List[str]] = {
 }
 
 
-def expand_taboos(taboos: Sequence[str]) -> List[str]:
+def expand_taboos(taboos: Sequence[str], *, include_categories=True) -> List[str]:
     """
     Expand taboo items into keyword list used for substring matching.
     If taboo is unknown, keep itself as keyword.
@@ -53,6 +94,9 @@ def expand_taboos(taboos: Sequence[str]) -> List[str]:
         if not t:
             continue
         kws.append(t)
+        if include_categories:
+            kws.extend(sorted(name for name, path in CLOSURE.items() if canonical(t) in path))
+            kws.extend(sorted(k for k, v in SYNONYMS.items() if len(k) > 1 and canonical(t) in CLOSURE[v]))
         if t in TABOO_SYNONYMS:
             kws.extend(TABOO_SYNONYMS[t])
         else:
@@ -75,24 +119,16 @@ def text_hits_keywords(text: str, keywords: Sequence[str]) -> List[str]:
     return hits
 
 
-def candidate_violates_taboos(candidate: dict, taboos: Sequence[str]) -> Tuple[bool, List[str]]:
-    """
-    Check a retrieved candidate dict (with 'ingredients' and 'steps') against taboos.
-    Returns (violates, hits).
-    """
-    if not taboos:
-        return (False, [])
-
-    keywords = expand_taboos(taboos)
-    ing_text = " ".join(candidate.get("ingredients") or [])
-    step_text = " ".join(candidate.get("steps") or [])
-    all_text = " ".join([candidate.get("name") or "", candidate.get("dish") or "", ing_text, step_text])
-
-    hits = text_hits_keywords(all_text, keywords)
-    return (len(hits) > 0, hits)
+def candidate_violates_taboos(
+    candidate: dict, taboos: Sequence[str], exceptions=None
+) -> Tuple[bool, List[str]]:
+    decision = decide(candidate, taboos, exceptions)
+    return decision.status != "ALLOW", list(decision.path[:1])
 
 
-def filter_candidates_by_taboos(cands: List[dict], taboos: Sequence[str]) -> Tuple[List[dict], List[Tuple[int, List[str]]]]:
+def filter_candidates_by_taboos(
+    cands: List[dict], taboos: Sequence[str], exceptions=None
+) -> Tuple[List[dict], List[Tuple[int, List[str]]]]:
     """
     Filter out candidates that violate taboos.
     Returns (kept, removed_info) where removed_info is list of (recipe_id, hits).
@@ -100,7 +136,7 @@ def filter_candidates_by_taboos(cands: List[dict], taboos: Sequence[str]) -> Tup
     kept: List[dict] = []
     removed: List[Tuple[int, List[str]]] = []
     for c in cands:
-        violates, hits = candidate_violates_taboos(c, taboos)
+        violates, hits = candidate_violates_taboos(c, taboos, exceptions)
         if violates:
             removed.append((int(c.get("recipe_id", -1)), hits))
             continue

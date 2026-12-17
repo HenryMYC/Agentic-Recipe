@@ -68,6 +68,7 @@ def test_light_imports_do_not_require_model_or_dataset(tmp_path):
         ["--demo", "--session-file", "anything.json"],
         ["--mode", "fts", "--db_path", "external.db"],
         ["--demo", "-q", "你好"],
+        ["--demo", "--agent-model", "absent"],
         ["--mode", "full", "--db_path", "absent.db"],
     ],
 )

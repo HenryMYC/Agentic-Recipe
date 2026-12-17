@@ -1,0 +1,18 @@
+{
+  "name": "recipe-adaptation",
+  "version": "1.2.0",
+  "description": "用户明确要求去掉、替换某道菜的配料或调整做法。换整道菜归菜单规划。",
+  "intents": [
+    "adapt"
+  ],
+  "tools": [
+    "get_recipe",
+    "get_substitution"
+  ],
+  "requires": [
+    "recipe-search"
+  ],
+  "knowledge_reference": "references/knowledge.md",
+  "input": "dish or active id, remove, substitute",
+  "output": "source id, ingredient and step changes"
+}

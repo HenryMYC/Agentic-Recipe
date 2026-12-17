@@ -1,0 +1,15 @@
+{
+  "name": "meal-planning",
+  "version": "1.0.0",
+  "description": "按库存组合菜单、减少采购或替换指定位置的菜品。",
+  "intents": [
+    "menu",
+    "replace"
+  ],
+  "tools": [],
+  "requires": [
+    "recipe-search"
+  ],
+  "input": "pantry, size, locked, planner",
+  "output": "ordered menu proposal"
+}

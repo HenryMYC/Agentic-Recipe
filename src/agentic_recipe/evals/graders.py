@@ -18,6 +18,7 @@ class Observation:
     evidence: dict[int, dict] = field(default_factory=dict)
 
     lookup_ids: set[int] = field(default_factory=set)
+    corpus: bool = False
 
     @property
     def retrieved(self):
@@ -132,6 +133,19 @@ def grade_output(out: dict, obs: Observation):
         yield Failure("output", "unique", "菜名为空或重复")
     if out.get("fresh") and obs.before.intersection(ids):
         yield Failure("output", "fresh", "换菜仍包含已用 ID")
+    if obs.corpus:
+        from agentic_recipe.ingredients import normalized
+        from agentic_recipe.recipe_agent_v3.recipe_agent.food_filter import candidate_violates_taboos
+
+        for word in out.get("covers", []):
+            if not any(
+                normalized(word) in normalized(x)
+                for ref in obs.evidence.values()
+                for x in ref["ingredients"]
+            ):
+                yield Failure("constraints", "covers", f"菜单未覆盖{word}")
+        if any(candidate_violates_taboos(r, out.get("must_exclude", []))[0] for r in obs.evidence.values()):
+            yield Failure("constraints", "source_exclude", "原文包含禁用食材")
     for word in out.get("must_exclude", []):
         if any(word in s for d in dishes for s in [d["name"], *d["ingredients"], *d["steps"]]):
             yield Failure("constraints", "must_exclude", f"输出包含禁用项{word}")
@@ -150,8 +164,24 @@ def grade_output(out: dict, obs: Observation):
             source = obs.evidence.get(rid)
             if rid not in (obs.retrieved | obs.lookup_ids) or not source:
                 yield Failure("evidence", "recipe_id", f"#{rid} 缺少本轮搜索或回查记录，或不在原始库中")
+            elif obs.corpus:
+                if (
+                    d["name"] != source["name"]
+                    or d["ingredients"] != source["ingredients"][:16]
+                    or d["steps"] not in (source["steps"][:6], source["steps"][:8])
+                ):
+                    yield Failure("evidence", "content", f"#{rid} 展示内容与原文不符")
             elif any(d[k] != source[k] or not d[k] for k in ("name", "ingredients", "steps")):
                 yield Failure("evidence", "content", f"#{rid} 菜名、配料或步骤与来源不符")
+
+
+def grade_memory(expected, actual):
+    for key, wanted in expected.items():
+        value = actual.get(key)
+        if isinstance(wanted, list):
+            wanted = sorted(wanted)
+        if value != wanted:
+            yield Failure("memory", key, f"{key} 期望 {wanted}，实际 {value}")
 
 
 def grade(expected: dict, obs: Observation) -> list[Failure]:

@@ -1,0 +1,296 @@
+[
+  {
+    "id": "L01",
+    "text": "番茄炒蛋怎么做",
+    "avoid": [
+      "葱"
+    ],
+    "expected": {
+      "route": "S",
+      "ids": [
+        106
+      ]
+    }
+  },
+  {
+    "id": "L02",
+    "text": "蒜香拍黄瓜怎么做",
+    "avoid": [
+      "蒜"
+    ],
+    "expected": {
+      "route": "S",
+      "ids": []
+    }
+  },
+  {
+    "id": "L03",
+    "text": "红烧鸡翅的做法",
+    "avoid": [],
+    "expected": {
+      "route": "S",
+      "ids": [
+        120
+      ]
+    }
+  },
+  {
+    "id": "L04",
+    "text": "清炒土豆丝怎么做",
+    "avoid": [],
+    "expected": {
+      "route": "S",
+      "ids": [
+        108
+      ]
+    }
+  },
+  {
+    "id": "L05",
+    "text": "西兰花炒虾仁怎么做",
+    "avoid": [
+      "海鲜"
+    ],
+    "expected": {
+      "route": "S",
+      "ids": []
+    }
+  },
+  {
+    "id": "L06",
+    "text": "青椒牛肉丝怎么做",
+    "avoid": [],
+    "expected": {
+      "route": "S",
+      "ids": [
+        114
+      ]
+    }
+  },
+  {
+    "id": "L07",
+    "text": "香蕉燕麦粥怎么做",
+    "avoid": [
+      "乳制品"
+    ],
+    "expected": {
+      "route": "S",
+      "ids": []
+    }
+  },
+  {
+    "id": "L08",
+    "text": "酸辣粉怎么做",
+    "avoid": [],
+    "expected": {
+      "route": "S",
+      "ids": []
+    }
+  },
+  {
+    "id": "L09",
+    "text": "有黄瓜、鸡蛋、番茄，推荐两道菜，尽量少买",
+    "avoid": [],
+    "expected": {
+      "route": "P",
+      "ids": null,
+      "max_missing": 2
+    }
+  },
+  {
+    "id": "L10",
+    "text": "有牛肉、青椒、洋葱，推荐两道菜，尽量少买",
+    "avoid": [],
+    "expected": {
+      "route": "P",
+      "ids": null,
+      "max_missing": 2
+    }
+  },
+  {
+    "id": "L11",
+    "text": "有鸡翅、土豆、姜，推荐两道菜",
+    "avoid": [
+      "葱"
+    ],
+    "expected": {
+      "route": "P",
+      "ids": null
+    }
+  },
+  {
+    "id": "L12",
+    "text": "有豆腐、番茄、白菜，推荐三道菜",
+    "avoid": [
+      "葱"
+    ],
+    "expected": {
+      "route": "P",
+      "ids": null
+    }
+  },
+  {
+    "id": "L13",
+    "text": "有西兰花、鸡胸肉，推荐两道菜",
+    "avoid": [
+      "海鲜"
+    ],
+    "expected": {
+      "route": "P",
+      "ids": null
+    }
+  },
+  {
+    "id": "L14",
+    "text": "有香蕉，推荐两道菜",
+    "avoid": [],
+    "expected": {
+      "route": "P",
+      "ids": []
+    }
+  },
+  {
+    "id": "L15",
+    "text": "有黄瓜，推荐三道菜",
+    "avoid": [
+      "花生",
+      "鸡蛋"
+    ],
+    "expected": {
+      "route": "P",
+      "ids": []
+    }
+  },
+  {
+    "id": "L16",
+    "text": "有土豆、洋葱、鸡蛋，推荐三道菜，尽量少买",
+    "avoid": [],
+    "expected": {
+      "route": "P",
+      "ids": null,
+      "max_missing": 4
+    }
+  },
+  {
+    "id": "L17",
+    "text": "把蒜香拍黄瓜里的蒜换成姜",
+    "avoid": [],
+    "expected": {
+      "route": "E",
+      "ids": [
+        102
+      ]
+    }
+  },
+  {
+    "id": "L18",
+    "text": "番茄炒蛋去掉葱",
+    "avoid": [],
+    "expected": {
+      "route": "E",
+      "ids": [
+        105
+      ]
+    }
+  },
+  {
+    "id": "L19",
+    "text": "把香蕉燕麦粥中的牛奶换成水",
+    "avoid": [
+      "牛奶"
+    ],
+    "expected": {
+      "route": "E",
+      "ids": [
+        122
+      ]
+    }
+  },
+  {
+    "id": "L20",
+    "text": "花生拌黄瓜去掉花生",
+    "avoid": [],
+    "expected": {
+      "route": "E",
+      "ids": [
+        101
+      ]
+    }
+  },
+  {
+    "id": "L21",
+    "text": "把蒜香拍黄瓜里的蒜换成姜",
+    "avoid": [
+      "姜"
+    ],
+    "expected": {
+      "route": "E",
+      "ids": []
+    }
+  },
+  {
+    "id": "L22",
+    "text": "把土豆丝里的醋换成牛奶",
+    "avoid": [],
+    "expected": {
+      "route": "E",
+      "ids": []
+    }
+  },
+  {
+    "id": "L23",
+    "text": "土豆焖鸡翅去掉葱",
+    "avoid": [],
+    "expected": {
+      "route": "E",
+      "ids": [
+        121
+      ]
+    }
+  },
+  {
+    "id": "L24",
+    "text": "把红烧鸡翅里的糖换成蜂蜜",
+    "avoid": [],
+    "expected": {
+      "route": "E",
+      "ids": []
+    }
+  },
+  {
+    "id": "L25",
+    "text": "你好",
+    "avoid": [],
+    "expected": {
+      "route": "N",
+      "ids": []
+    }
+  },
+  {
+    "id": "L26",
+    "text": "我不吃蒜",
+    "avoid": [],
+    "expected": {
+      "route": "N",
+      "ids": []
+    }
+  },
+  {
+    "id": "L27",
+    "text": "查看我的记忆",
+    "avoid": [],
+    "expected": {
+      "route": "N",
+      "ids": []
+    }
+  },
+  {
+    "id": "L28",
+    "text": "我有黄瓜和番茄",
+    "avoid": [],
+    "expected": {
+      "route": "N",
+      "ids": []
+    }
+  }
+]

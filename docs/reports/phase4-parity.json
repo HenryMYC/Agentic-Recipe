@@ -1,0 +1,376 @@
+{
+  "capabilities": {
+    "mode": "corpus",
+    "personal": false,
+    "engine": "mlx",
+    "retriever": "chinese",
+    "adaptation": true
+  },
+  "turns": [
+    {
+      "request": "推荐两道菜",
+      "version": 1,
+      "status": "clarify",
+      "intent": "menu",
+      "evidence": [],
+      "warnings": [
+        "generator_intent_conflict"
+      ],
+      "decisions": [
+        {
+          "stage": "route",
+          "attempt": 1,
+          "choices": 3,
+          "input_tokens": 166,
+          "output_tokens": 16,
+          "outcome": "intent_conflict",
+          "action": "search_recipes",
+          "ms": 203.838
+        }
+      ],
+      "tools": [
+        {
+          "tool": "validate_menu",
+          "attempt": 1,
+          "ms": 0.003,
+          "outcome": "ok",
+          "count": 0
+        }
+      ]
+    },
+    {
+      "request": "土豆、牛肉",
+      "version": 2,
+      "status": "ok",
+      "intent": "menu",
+      "evidence": [
+        {
+          "recipe_id": 726898,
+          "index_version": "5aedfaa3fbfda821c77b2e15de621c2b709558796aa97836dee59208e89b2e57",
+          "step_ids": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ]
+        },
+        {
+          "recipe_id": 699772,
+          "index_version": "5aedfaa3fbfda821c77b2e15de621c2b709558796aa97836dee59208e89b2e57",
+          "step_ids": [
+            1,
+            2,
+            3,
+            4
+          ]
+        }
+      ],
+      "warnings": [],
+      "decisions": [],
+      "tools": [
+        {
+          "tool": "search_recipes",
+          "attempt": 1,
+          "ms": 12.058,
+          "outcome": "ok",
+          "count": 24
+        },
+        {
+          "tool": "get_recipe",
+          "attempt": 1,
+          "ms": 0.092,
+          "outcome": "ok",
+          "count": 2
+        },
+        {
+          "tool": "validate_menu",
+          "attempt": 1,
+          "ms": 0.052,
+          "outcome": "ok",
+          "count": 0
+        }
+      ]
+    },
+    {
+      "request": "第二道换一个",
+      "version": 3,
+      "status": "ok",
+      "intent": "replace",
+      "evidence": [
+        {
+          "recipe_id": 726898,
+          "index_version": "5aedfaa3fbfda821c77b2e15de621c2b709558796aa97836dee59208e89b2e57",
+          "step_ids": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ]
+        },
+        {
+          "recipe_id": 1288089,
+          "index_version": "5aedfaa3fbfda821c77b2e15de621c2b709558796aa97836dee59208e89b2e57",
+          "step_ids": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ]
+        }
+      ],
+      "warnings": [],
+      "decisions": [],
+      "tools": [
+        {
+          "tool": "get_recipe",
+          "attempt": 1,
+          "ms": 0.154,
+          "outcome": "ok",
+          "count": 2
+        },
+        {
+          "tool": "search_recipes",
+          "attempt": 1,
+          "ms": 15.112,
+          "outcome": "ok",
+          "count": 32
+        },
+        {
+          "tool": "get_recipe",
+          "attempt": 1,
+          "ms": 0.245,
+          "outcome": "ok",
+          "count": 2
+        },
+        {
+          "tool": "validate_menu",
+          "attempt": 1,
+          "ms": 0.1,
+          "outcome": "ok",
+          "count": 0
+        }
+      ]
+    },
+    {
+      "request": "撤销",
+      "version": 4,
+      "status": "ok",
+      "intent": "undo",
+      "evidence": [
+        {
+          "recipe_id": 726898,
+          "index_version": "5aedfaa3fbfda821c77b2e15de621c2b709558796aa97836dee59208e89b2e57",
+          "step_ids": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ]
+        },
+        {
+          "recipe_id": 699772,
+          "index_version": "5aedfaa3fbfda821c77b2e15de621c2b709558796aa97836dee59208e89b2e57",
+          "step_ids": [
+            1,
+            2,
+            3,
+            4
+          ]
+        }
+      ],
+      "warnings": [],
+      "decisions": [],
+      "tools": [
+        {
+          "tool": "get_recipe",
+          "attempt": 1,
+          "ms": 0.083,
+          "outcome": "ok",
+          "count": 2
+        },
+        {
+          "tool": "get_recipe",
+          "attempt": 1,
+          "ms": 0.056,
+          "outcome": "ok",
+          "count": 2
+        },
+        {
+          "tool": "validate_menu",
+          "attempt": 1,
+          "ms": 0.055,
+          "outcome": "ok",
+          "count": 0
+        }
+      ]
+    },
+    {
+      "request": "第二道第1步",
+      "version": 5,
+      "status": "ok",
+      "intent": "follow_up",
+      "evidence": [
+        {
+          "recipe_id": 699772,
+          "index_version": "5aedfaa3fbfda821c77b2e15de621c2b709558796aa97836dee59208e89b2e57",
+          "step_ids": [
+            1
+          ]
+        }
+      ],
+      "warnings": [],
+      "decisions": [],
+      "tools": [
+        {
+          "tool": "get_recipe",
+          "attempt": 1,
+          "ms": 0.18,
+          "outcome": "ok",
+          "count": 2
+        },
+        {
+          "tool": "get_recipe",
+          "attempt": 1,
+          "ms": 0.12,
+          "outcome": "ok",
+          "count": 2
+        },
+        {
+          "tool": "validate_menu",
+          "attempt": 1,
+          "ms": 0.007,
+          "outcome": "ok",
+          "count": 0
+        }
+      ]
+    },
+    {
+      "request": "凉拌黄瓜，把香醋换成米醋",
+      "version": 6,
+      "status": "ok",
+      "intent": "adapt",
+      "evidence": [
+        {
+          "recipe_id": 5064,
+          "index_version": "5aedfaa3fbfda821c77b2e15de621c2b709558796aa97836dee59208e89b2e57",
+          "step_ids": [
+            6
+          ],
+          "kind": "original_before_edit"
+        }
+      ],
+      "warnings": [
+        "generator_intent_conflict"
+      ],
+      "decisions": [
+        {
+          "stage": "route",
+          "attempt": 1,
+          "choices": 4,
+          "input_tokens": 230,
+          "output_tokens": 22,
+          "outcome": "intent_conflict",
+          "action": "search_recipes",
+          "ms": 207.035
+        }
+      ],
+      "tools": [
+        {
+          "tool": "search_recipes",
+          "attempt": 1,
+          "ms": 0.602,
+          "outcome": "ok",
+          "count": 2
+        },
+        {
+          "tool": "get_recipe",
+          "attempt": 1,
+          "ms": 0.085,
+          "outcome": "ok",
+          "count": 2
+        },
+        {
+          "tool": "get_substitution",
+          "attempt": 1,
+          "ms": 0.523,
+          "outcome": "ok",
+          "count": 1
+        },
+        {
+          "tool": "get_recipe",
+          "attempt": 1,
+          "ms": 0.081,
+          "outcome": "ok",
+          "count": 1
+        },
+        {
+          "tool": "get_substitution",
+          "attempt": 1,
+          "ms": 0.133,
+          "outcome": "ok",
+          "count": 1
+        },
+        {
+          "tool": "validate_menu",
+          "attempt": 1,
+          "ms": 0.002,
+          "outcome": "ok",
+          "count": 0
+        }
+      ]
+    },
+    {
+      "request": "番茄炒蛋怎么做，我不吃鸡蛋",
+      "version": 7,
+      "status": "no_solution",
+      "intent": "how_to",
+      "evidence": [],
+      "warnings": [
+        "previous_menu_invalid"
+      ],
+      "decisions": [
+        {
+          "stage": "route",
+          "attempt": 1,
+          "choices": 3,
+          "input_tokens": 172,
+          "output_tokens": 15,
+          "outcome": "ok",
+          "action": "search_recipes",
+          "ms": 130.268
+        }
+      ],
+      "tools": [
+        {
+          "tool": "get_recipe",
+          "attempt": 1,
+          "ms": 0.087,
+          "outcome": "ok",
+          "count": 2
+        },
+        {
+          "tool": "search_recipes",
+          "attempt": 1,
+          "ms": 0.617,
+          "outcome": "ok",
+          "count": 8
+        },
+        {
+          "tool": "validate_menu",
+          "attempt": 1,
+          "ms": 0.002,
+          "outcome": "ok",
+          "count": 0
+        }
+      ]
+    }
+  ]
+}

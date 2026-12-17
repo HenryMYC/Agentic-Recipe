@@ -44,13 +44,39 @@ jobs:
         run: >-
           recipe-eval --suite phase2 --replay-candidates outputs/phase2.candidates.json
           --report outputs/replay.json
+      - name: Verify scoped memory and replay personal decisions
+        if: ${{ !cancelled() }}
+        run: |
+          recipe-eval --suite memory --report outputs/memory.json --markdown outputs/memory.md --record-candidates outputs/memory.candidates.json
+          recipe-eval --suite memory --replay-candidates outputs/memory.candidates.json --report outputs/memory-replay.json
+      - name: Compare shared and session-only profiles
+        run: |
+          python scripts/compare_memory.py > outputs/memory-comparison.json
+          diff -u docs/reports/phase2.5-comparison.json outputs/memory-comparison.json
+      - name: Check planner results and installed skill resources
+        run: |
+          python scripts/compare_planners.py --repeat 1
+          diff -u docs/reports/phase3.7-planners.json outputs/planners-snapshot.json
+          agentic-recipe --planner beam --json -q '有黄瓜和鸡蛋，推荐两道菜' -q '番茄炒蛋去掉葱'
+      - name: Verify retrieval experiment fingerprints and metrics
+        run: |
+          python scripts/eval_corpus.py --verify-report docs/reports/phase3.5.json
+          python scripts/eval_corpus.py --verify-report docs/reports/phase3.6-routing.json
+          python scripts/ablate_corpus.py --verify-report docs/reports/phase3.6-agent.json
+          python scripts/eval_knowledge.py --verify
+          python -m scripts.assess_reliability
+          python scripts/eval_product.py --verify
+          python -m scripts.verify_integration
+          python -m scripts.audit_product --verify
+          python -m scripts.verify_product
+          python scripts/replay_product.py --out outputs/product-replay.json
       - name: Run unit and integration tests
         if: ${{ !cancelled() }}
         run: python -m pytest -q
       - name: Publish per-suite summaries
         if: ${{ !cancelled() }}
         run: |
-          for file in outputs/{fixed,fts,phase2}.md; do
+          for file in outputs/{fixed,fts,phase2,memory}.md; do
             if [ -f "$file" ]; then
               cat "$file" >> "$GITHUB_STEP_SUMMARY"
               echo >> "$GITHUB_STEP_SUMMARY"
@@ -64,4 +90,23 @@ jobs:
           path: |
             outputs/*.json
             outputs/*.md
+          if-no-files-found: warn
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - name: Install the wheel and browser test driver
+        run: python -m pip install '.[webtest]'
+      - name: Exercise desktop and mobile flows against a temporary HTTP server
+        run: python scripts/check_web.py --chrome "$(command -v google-chrome)" --out outputs/web
+      - uses: actions/upload-artifact@v6
+        if: ${{ !cancelled() }}
+        with:
+          name: recipe-web
+          path: outputs/web/
           if-no-files-found: warn

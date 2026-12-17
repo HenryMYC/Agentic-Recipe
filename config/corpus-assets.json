@@ -1,0 +1,72 @@
+{
+  "corpus": {
+    "repo": "datasets/xzm1999/XiaChuFang_Recipe_Corpus",
+    "revision": "413b15ea4e70e0cc9effb4b7ad65aaee646a4964",
+    "files": {
+      "recipe_corpus_full.json": {
+        "size": 2006315642,
+        "sha256": "560df124ae6224c3b8a1a4ad4c45171faf73a3611d0b6059de14077d0d5bf552"
+      }
+    }
+  },
+  "bge-m3": {
+    "repo": "BAAI/bge-m3",
+    "revision": "5617a9f61b028005a4858fdac845db406aefb181",
+    "files": {
+      "config.json": {
+        "size": 687,
+        "git_blob": "e6eda1c72da8f9dc30fdd9b69c73d35af3b7a7ad"
+      },
+      "pytorch_model.bin": {
+        "size": 2271145830,
+        "sha256": "b5e0ce3470abf5ef3831aa1bd5553b486803e83251590ab7ff35a117cf6aad38"
+      },
+      "sentencepiece.bpe.model": {
+        "size": 5069051,
+        "sha256": "cfc8146abe2a0488e9e2a0c56de7952f7c11ab059eca145a0a727afce0db2865"
+      },
+      "special_tokens_map.json": {
+        "size": 964,
+        "git_blob": "b1879d702821e753ffe4245048eee415d54a9385"
+      },
+      "tokenizer.json": {
+        "size": 17098108,
+        "sha256": "21106b6d7dab2952c1d496fb21d5dc9db75c28ed361a05f5020bbba27810dd08"
+      },
+      "tokenizer_config.json": {
+        "size": 444,
+        "git_blob": "dc69ac559dcba2694012009aaa108c614541789a"
+      }
+    }
+  },
+  "bge-reranker-base": {
+    "repo": "BAAI/bge-reranker-base",
+    "revision": "2cfc18c9415c912f9d8155881c133215df768a70",
+    "files": {
+      "config.json": {
+        "size": 799,
+        "git_blob": "ff248a5f7d76e27b10778b3c593c9fba1df4c448"
+      },
+      "model.safetensors": {
+        "size": 1112206140,
+        "sha256": "ced967c45fd1902eb92716c9ceeca7c95a936770ea9db611f5a841b926e33fbd"
+      },
+      "sentencepiece.bpe.model": {
+        "size": 5069051,
+        "sha256": "cfc8146abe2a0488e9e2a0c56de7952f7c11ab059eca145a0a727afce0db2865"
+      },
+      "special_tokens_map.json": {
+        "size": 279,
+        "git_blob": "68171d1ff68b731a33d119708476692c094a466b"
+      },
+      "tokenizer.json": {
+        "size": 17098107,
+        "sha256": "9eb652ac4e40cc093272bbbe0f55d521cf67570060227109b5cdc20945a4489e"
+      },
+      "tokenizer_config.json": {
+        "size": 443,
+        "git_blob": "059214673d9d6d2ee319411e2ffec8c024b816d5"
+      }
+    }
+  }
+}

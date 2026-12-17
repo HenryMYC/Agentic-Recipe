@@ -106,3 +106,19 @@ def test_inputs_cannot_be_used_as_output(tmp_path, kind):
         main(["--mode", "fts", "--cases", str(source), "--baseline", str(baseline), "--report", str(dest)])
     assert error.value.code == 2
     assert dest.read_bytes() == before
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["--suite", "fixed", "--agent-model", "unused"],
+        ["--suite", "fts", "--record-candidates", "unused.json"],
+        ["--suite", "fts", "--replay-candidates", "unused.json"],
+    ],
+)
+def test_rule_only_runs_do_not_silently_ignore_model(args, monkeypatch, capsys):
+    if "--agent-model" not in args:
+        monkeypatch.setenv("RECIPE_AGENT_MODEL", "unused")
+    with pytest.raises(SystemExit) as raised:
+        main(args)
+    assert raised.value.code == 2 and "不执行 MLX" in capsys.readouterr().err

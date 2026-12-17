@@ -1,0 +1,18 @@
+{
+  "status": "pending_independent_review",
+  "reviewer": null,
+  "source": "synthetic",
+  "counts": {
+    "dish": 100,
+    "menu": 100,
+    "multi": 50
+  },
+  "turns": 320,
+  "groups": 18,
+  "title_tasks": 130,
+  "inventory_tasks": 120,
+  "sha256": "10097be4d21d36166f5bbd7a91d4a69c9e27e2985adf13210253c9235c262059",
+  "dev_sha256": "87ad36b7333ca1de355c6d5ef921f36c23cc0b2405b6710c9911757b7436823e",
+  "index_version": "5aedfaa3fbfda821c77b2e15de621c2b709558796aa97836dee59208e89b2e57",
+  "source_sha256": "560df124ae6224c3b8a1a4ad4c45171faf73a3611d0b6059de14077d0d5bf552"
+}

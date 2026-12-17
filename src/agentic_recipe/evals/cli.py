@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import random
 import sqlite3
 import sys
@@ -27,7 +28,7 @@ from .runner import evaluate
 
 def parse_args(argv):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--mode", choices=["fixed", "fts", "full"])
+    parser.add_argument("--mode", choices=["fixed", "fts", "full", "corpus"])
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--suite", choices=sorted(SUITES))
     group.add_argument("--cases", type=Path, help="JSON、JSONL 或同一模式的一组 JSONL 所在目录")
@@ -56,6 +57,8 @@ def parse_args(argv):
 
 def run(parser, args):
     requested = resolve_mode(parser, args, None)
+    if requested == "corpus" and not args.cases:
+        raise ValueError("下厨房模式需要 --cases 指定与索引版本对应的题单")
     if requested == "full" and not args.cases:
         raise ValueError("完整模式需要为自己的库提供 --cases")
     suite = "custom" if args.cases else args.suite or requested or "fixed"
@@ -106,8 +109,16 @@ def run(parser, args):
     if (args.record_candidates or args.replay_candidates) and mode != "fts":
         raise ValueError("录制与逐轮回放仅支持示例库 FTS 模式")
     offline = mode == "fixed" or args.replay_candidates
+    if (offline or args.record_candidates) and (args.agent_model or os.getenv("RECIPE_AGENT_MODEL")):
+        raise ValueError("固定候选和录制回放不执行 MLX 决策，请移除模型参数和 RECIPE_AGENT_MODEL")
     context = nullcontext((None, None, None)) if offline else runtime(mode, args)
     with context as (store, tokenizer, model):
+        if mode == "corpus":
+            config.update(
+                knowledge_version=store.knowledge_version,
+                retriever=store.method,
+                index_version=store.index_version,
+            )
         if args.record_candidates or args.replay_candidates:
             store = CandidateTape(config, store=store, path=args.replay_candidates)
         report = evaluate(

@@ -1,0 +1,12 @@
+[
+  {"id":"E01","turns":["把蒜香拍黄瓜里的蒜换成姜"],"status":"ok","path":"ES","ids":[],"edit":[102,"蒜","姜",[1,2]]},
+  {"id":"E02","turns":["番茄炒蛋去掉葱"],"status":"ok","path":"ES","ids":[],"edit":[105,"葱","",[1,3]]},
+  {"id":"E03","turns":["把牛奶换成水","香蕉燕麦粥"],"status":"ok","path":"ES","ids":[],"edit":[122,"牛奶","水",[1]]},
+  {"id":"E04","turns":["土豆焖鸡翅去掉葱"],"status":"ok","path":"ES","ids":[],"edit":[121,"葱","",[2]]},
+  {"id":"E05","turns":["把红烧鸡翅里的糖换成蜂蜜"],"status":"no_solution","path":"ES","ids":[]},
+  {"id":"E06","turns":["我对花生过敏","花生拌黄瓜去掉花生"],"status":"no_solution","path":"ES","ids":[]},
+  {"id":"E07","turns":["我不吃姜","把蒜香拍黄瓜里的蒜换成姜"],"status":"no_solution","path":"ES","ids":[]},
+  {"id":"E08","turns":["蒜香拍黄瓜怎么做","把蒜换成姜"],"status":"ok","path":"E","ids":[],"edit":[102,"蒜","姜",[1,2]]},
+  {"id":"E09","turns":["花生拌黄瓜去掉花生"],"status":"ok","path":"ES","ids":[],"edit":[101,"花生","",[2]]},
+  {"id":"E10","turns":["把蒜换成姜"],"status":"clarify","path":"E","ids":[]}
+]

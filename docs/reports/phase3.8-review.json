@@ -1,0 +1,17 @@
+{
+  "cases": "10097be4d21d36166f5bbd7a91d4a69c9e27e2985adf13210253c9235c262059",
+  "counts": {
+    "pair": 79,
+    "task": 250
+  },
+  "flagged_tasks": 31,
+  "flags": {
+    "same_template": 31
+  },
+  "index": "5aedfaa3fbfda821c77b2e15de621c2b709558796aa97836dee59208e89b2e57",
+  "items_sha256": "dc45c9b3757e5ba3d98ffae938620aabefefc4e05b766edefafadfe7a9420b94",
+  "labels": "0b13c94423929d03f3ba2e5c9287dd87b990ec69ebbbcff09c682de1950e77b5",
+  "policy": "03e9ad08a44c81c3cc9498a20c8aa80f44653119b68f1b51dee3f5946636367f",
+  "protocol": 1,
+  "training": null
+}

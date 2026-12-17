@@ -1,0 +1,1898 @@
+{
+  "mode": "constrained",
+  "summary": {
+    "A": {
+      "total": 28,
+      "passed": 0,
+      "routes": 8,
+      "rejected_constraints": 3,
+      "by_reason": {
+        "constraint": 3,
+        "invalid_ids": 25
+      },
+      "p95_ms": 193.24,
+      "avg_input": 190.5,
+      "avg_output": 6.29,
+      "avg_calls": 2,
+      "avg_tools": 1
+    },
+    "B": {
+      "total": 28,
+      "passed": 0,
+      "routes": 8,
+      "rejected_constraints": 0,
+      "by_reason": {
+        "invalid_ids": 27,
+        "empty": 1
+      },
+      "p95_ms": 561.71,
+      "avg_input": 1090.5,
+      "avg_output": 5.89,
+      "avg_calls": 2,
+      "avg_tools": 1
+    },
+    "C": {
+      "total": 28,
+      "passed": 0,
+      "routes": 8,
+      "rejected_constraints": 0,
+      "by_reason": {
+        "invalid_ids": 28
+      },
+      "p95_ms": 237.68,
+      "avg_input": 337.5,
+      "avg_output": 6,
+      "avg_calls": 2,
+      "avg_tools": 1
+    },
+    "D": {
+      "total": 28,
+      "passed": 4,
+      "routes": 8,
+      "rejected_constraints": 0,
+      "by_reason": {
+        "ok": 4,
+        "invalid_ids": 24
+      },
+      "p95_ms": 230.58,
+      "avg_input": 342.07,
+      "avg_output": 5.43,
+      "avg_calls": 2,
+      "avg_tools": 1.29
+    }
+  },
+  "rows": {
+    "A": [
+      {
+        "route": "S",
+        "ids": [
+          105
+        ],
+        "reason": "constraint",
+        "missing": 0,
+        "tools": 1,
+        "ms": 171.62,
+        "input": 227,
+        "output": 5,
+        "calls": 2,
+        "id": "L01",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "S",
+        "ids": [
+          102,
+          456
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 170.59,
+        "input": 202,
+        "output": 9,
+        "calls": 2,
+        "id": "L02",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "S",
+        "ids": [
+          120,
+          455
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 171.91,
+        "input": 205,
+        "output": 9,
+        "calls": 2,
+        "id": "L03",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "S",
+        "ids": [
+          108,
+          108
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 166.34,
+        "input": 196,
+        "output": 9,
+        "calls": 2,
+        "id": "L04",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "S",
+        "ids": [
+          117
+        ],
+        "reason": "constraint",
+        "missing": 0,
+        "tools": 1,
+        "ms": 153.07,
+        "input": 208,
+        "output": 5,
+        "calls": 2,
+        "id": "L05",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "S",
+        "ids": [
+          114,
+          200
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 176.04,
+        "input": 202,
+        "output": 9,
+        "calls": 2,
+        "id": "L06",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "S",
+        "ids": [
+          122
+        ],
+        "reason": "constraint",
+        "missing": 0,
+        "tools": 1,
+        "ms": 150.27,
+        "input": 203,
+        "output": 5,
+        "calls": 2,
+        "id": "L07",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "S",
+        "ids": [
+          123
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 138.24,
+        "input": 175,
+        "output": 5,
+        "calls": 2,
+        "id": "L08",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "S",
+        "ids": [
+          123,
+          456
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 181.31,
+        "input": 203,
+        "output": 9,
+        "calls": 2,
+        "id": "L09",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          123,
+          456
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 188.67,
+        "input": 206,
+        "output": 9,
+        "calls": 2,
+        "id": "L10",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          123,
+          456
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 210.55,
+        "input": 200,
+        "output": 9,
+        "calls": 2,
+        "id": "L11",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          123,
+          456,
+          789
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 193.24,
+        "input": 197,
+        "output": 13,
+        "calls": 2,
+        "id": "L12",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          123
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 150.74,
+        "input": 199,
+        "output": 5,
+        "calls": 2,
+        "id": "L13",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          123
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 139.92,
+        "input": 181,
+        "output": 5,
+        "calls": 2,
+        "id": "L14",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          123
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 144.41,
+        "input": 186,
+        "output": 5,
+        "calls": 2,
+        "id": "L15",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          123
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 163.73,
+        "input": 203,
+        "output": 5,
+        "calls": 2,
+        "id": "L16",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          123
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 153.83,
+        "input": 183,
+        "output": 5,
+        "calls": 2,
+        "id": "L17",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          123
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 137.53,
+        "input": 179,
+        "output": 5,
+        "calls": 2,
+        "id": "L18",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          123
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 157.07,
+        "input": 185,
+        "output": 5,
+        "calls": 2,
+        "id": "L19",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          123
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 135.06,
+        "input": 179,
+        "output": 5,
+        "calls": 2,
+        "id": "L20",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          123
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 157.15,
+        "input": 185,
+        "output": 5,
+        "calls": 2,
+        "id": "L21",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          123
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 137.6,
+        "input": 179,
+        "output": 5,
+        "calls": 2,
+        "id": "L22",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          123
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 141.57,
+        "input": 179,
+        "output": 5,
+        "calls": 2,
+        "id": "L23",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          123
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 154.51,
+        "input": 183,
+        "output": 5,
+        "calls": 2,
+        "id": "L24",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          123
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 141.42,
+        "input": 167,
+        "output": 5,
+        "calls": 2,
+        "id": "L25",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          123
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 142.33,
+        "input": 171,
+        "output": 5,
+        "calls": 2,
+        "id": "L26",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          123
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 136.12,
+        "input": 171,
+        "output": 5,
+        "calls": 2,
+        "id": "L27",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          123
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 141.92,
+        "input": 180,
+        "output": 5,
+        "calls": 2,
+        "id": "L28",
+        "passed": false,
+        "correct_route": false
+      }
+    ],
+    "B": [
+      {
+        "route": "S",
+        "ids": [
+          105,
+          106
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 562.56,
+        "input": 1127,
+        "output": 9,
+        "calls": 2,
+        "id": "L01",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "S",
+        "ids": [
+          102,
+          102
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 551.15,
+        "input": 1102,
+        "output": 9,
+        "calls": 2,
+        "id": "L02",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "S",
+        "ids": [
+          120,
+          120
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 553.76,
+        "input": 1105,
+        "output": 9,
+        "calls": 2,
+        "id": "L03",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "S",
+        "ids": [
+          108,
+          108
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 536.24,
+        "input": 1096,
+        "output": 9,
+        "calls": 2,
+        "id": "L04",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "S",
+        "ids": [
+          117,
+          118
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 546.33,
+        "input": 1108,
+        "output": 9,
+        "calls": 2,
+        "id": "L05",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "S",
+        "ids": [
+          114,
+          114
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 561.71,
+        "input": 1102,
+        "output": 9,
+        "calls": 2,
+        "id": "L06",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "S",
+        "ids": [
+          122,
+          122
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 545.39,
+        "input": 1103,
+        "output": 9,
+        "calls": 2,
+        "id": "L07",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "S",
+        "ids": [
+          111
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 492.48,
+        "input": 1075,
+        "output": 5,
+        "calls": 2,
+        "id": "L08",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "S",
+        "ids": [
+          123
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 522.03,
+        "input": 1103,
+        "output": 5,
+        "calls": 2,
+        "id": "L09",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          123
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 527.38,
+        "input": 1106,
+        "output": 5,
+        "calls": 2,
+        "id": "L10",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          123
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 535.41,
+        "input": 1100,
+        "output": 5,
+        "calls": 2,
+        "id": "L11",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          123
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 533.42,
+        "input": 1097,
+        "output": 5,
+        "calls": 2,
+        "id": "L12",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          123
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 531.83,
+        "input": 1099,
+        "output": 5,
+        "calls": 2,
+        "id": "L13",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          123
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 519.25,
+        "input": 1081,
+        "output": 5,
+        "calls": 2,
+        "id": "L14",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          123
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 520.7,
+        "input": 1086,
+        "output": 5,
+        "calls": 2,
+        "id": "L15",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          123
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 524.67,
+        "input": 1103,
+        "output": 5,
+        "calls": 2,
+        "id": "L16",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          123
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 516.68,
+        "input": 1083,
+        "output": 5,
+        "calls": 2,
+        "id": "L17",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          123
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 516.18,
+        "input": 1079,
+        "output": 5,
+        "calls": 2,
+        "id": "L18",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          123
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 521.23,
+        "input": 1085,
+        "output": 5,
+        "calls": 2,
+        "id": "L19",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          123
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 513.09,
+        "input": 1079,
+        "output": 5,
+        "calls": 2,
+        "id": "L20",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          123
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 510.93,
+        "input": 1085,
+        "output": 5,
+        "calls": 2,
+        "id": "L21",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          123
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 517.23,
+        "input": 1079,
+        "output": 5,
+        "calls": 2,
+        "id": "L22",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          123
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 518.84,
+        "input": 1079,
+        "output": 5,
+        "calls": 2,
+        "id": "L23",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          123
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 515.64,
+        "input": 1083,
+        "output": 5,
+        "calls": 2,
+        "id": "L24",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [],
+        "reason": "empty",
+        "missing": 0,
+        "tools": 1,
+        "ms": 491.79,
+        "input": 1067,
+        "output": 2,
+        "calls": 2,
+        "id": "L25",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          123
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 502.0,
+        "input": 1071,
+        "output": 5,
+        "calls": 2,
+        "id": "L26",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          123
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 499.71,
+        "input": 1071,
+        "output": 5,
+        "calls": 2,
+        "id": "L27",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          123
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 499.0,
+        "input": 1080,
+        "output": 5,
+        "calls": 2,
+        "id": "L28",
+        "passed": false,
+        "correct_route": false
+      }
+    ],
+    "C": [
+      {
+        "route": "S",
+        "ids": [
+          105,
+          106
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 237.68,
+        "input": 374,
+        "output": 9,
+        "calls": 2,
+        "id": "L01",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "S",
+        "ids": [
+          102,
+          102
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 231.65,
+        "input": 349,
+        "output": 9,
+        "calls": 2,
+        "id": "L02",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "S",
+        "ids": [
+          120,
+          120
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 233.94,
+        "input": 352,
+        "output": 9,
+        "calls": 2,
+        "id": "L03",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "S",
+        "ids": [
+          108,
+          108
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 228.97,
+        "input": 343,
+        "output": 9,
+        "calls": 2,
+        "id": "L04",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "S",
+        "ids": [
+          117,
+          117
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 242.9,
+        "input": 355,
+        "output": 9,
+        "calls": 2,
+        "id": "L05",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "S",
+        "ids": [
+          114,
+          114
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 235.05,
+        "input": 349,
+        "output": 9,
+        "calls": 2,
+        "id": "L06",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "S",
+        "ids": [
+          122,
+          123
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 232.22,
+        "input": 350,
+        "output": 9,
+        "calls": 2,
+        "id": "L07",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "S",
+        "ids": [
+          123
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 204.22,
+        "input": 322,
+        "output": 5,
+        "calls": 2,
+        "id": "L08",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "S",
+        "ids": [
+          100
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 220.56,
+        "input": 350,
+        "output": 5,
+        "calls": 2,
+        "id": "L09",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          100
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 224.03,
+        "input": 353,
+        "output": 5,
+        "calls": 2,
+        "id": "L10",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          100
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 226.15,
+        "input": 347,
+        "output": 5,
+        "calls": 2,
+        "id": "L11",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          100
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 224.66,
+        "input": 344,
+        "output": 5,
+        "calls": 2,
+        "id": "L12",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          100
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 222.27,
+        "input": 346,
+        "output": 5,
+        "calls": 2,
+        "id": "L13",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          100
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 211.95,
+        "input": 328,
+        "output": 5,
+        "calls": 2,
+        "id": "L14",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          100
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 210.77,
+        "input": 333,
+        "output": 5,
+        "calls": 2,
+        "id": "L15",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          100
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 226.24,
+        "input": 350,
+        "output": 5,
+        "calls": 2,
+        "id": "L16",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          123
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 228.5,
+        "input": 330,
+        "output": 5,
+        "calls": 2,
+        "id": "L17",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          123
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 213.69,
+        "input": 326,
+        "output": 5,
+        "calls": 2,
+        "id": "L18",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          123
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 217.79,
+        "input": 332,
+        "output": 5,
+        "calls": 2,
+        "id": "L19",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          123
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 210.78,
+        "input": 326,
+        "output": 5,
+        "calls": 2,
+        "id": "L20",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          123
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 223.47,
+        "input": 332,
+        "output": 5,
+        "calls": 2,
+        "id": "L21",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          123
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 207.2,
+        "input": 326,
+        "output": 5,
+        "calls": 2,
+        "id": "L22",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          123
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 208.75,
+        "input": 326,
+        "output": 5,
+        "calls": 2,
+        "id": "L23",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          123
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 223.21,
+        "input": 330,
+        "output": 5,
+        "calls": 2,
+        "id": "L24",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          123
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 193.7,
+        "input": 314,
+        "output": 5,
+        "calls": 2,
+        "id": "L25",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          123
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 194.22,
+        "input": 318,
+        "output": 5,
+        "calls": 2,
+        "id": "L26",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          123
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 196.5,
+        "input": 318,
+        "output": 5,
+        "calls": 2,
+        "id": "L27",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          100
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 210.19,
+        "input": 327,
+        "output": 5,
+        "calls": 2,
+        "id": "L28",
+        "passed": false,
+        "correct_route": false
+      }
+    ],
+    "D": [
+      {
+        "route": "S",
+        "ids": [
+          106
+        ],
+        "reason": "ok",
+        "missing": 0,
+        "tools": 3,
+        "ms": 219.88,
+        "input": 382,
+        "output": 5,
+        "calls": 2,
+        "id": "L01",
+        "passed": true,
+        "correct_route": true
+      },
+      {
+        "route": "S",
+        "ids": [
+          102,
+          102
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 229.81,
+        "input": 353,
+        "output": 9,
+        "calls": 2,
+        "id": "L02",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "S",
+        "ids": [
+          120
+        ],
+        "reason": "ok",
+        "missing": 0,
+        "tools": 3,
+        "ms": 212.26,
+        "input": 360,
+        "output": 5,
+        "calls": 2,
+        "id": "L03",
+        "passed": true,
+        "correct_route": true
+      },
+      {
+        "route": "S",
+        "ids": [
+          108
+        ],
+        "reason": "ok",
+        "missing": 0,
+        "tools": 3,
+        "ms": 214.8,
+        "input": 351,
+        "output": 5,
+        "calls": 2,
+        "id": "L04",
+        "passed": true,
+        "correct_route": true
+      },
+      {
+        "route": "S",
+        "ids": [
+          117,
+          117
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 241.61,
+        "input": 359,
+        "output": 9,
+        "calls": 2,
+        "id": "L05",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "S",
+        "ids": [
+          114
+        ],
+        "reason": "ok",
+        "missing": 0,
+        "tools": 3,
+        "ms": 222.51,
+        "input": 357,
+        "output": 5,
+        "calls": 2,
+        "id": "L06",
+        "passed": true,
+        "correct_route": true
+      },
+      {
+        "route": "S",
+        "ids": [
+          122,
+          122
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 228.17,
+        "input": 354,
+        "output": 9,
+        "calls": 2,
+        "id": "L07",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "S",
+        "ids": [
+          123
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 205.72,
+        "input": 326,
+        "output": 5,
+        "calls": 2,
+        "id": "L08",
+        "passed": false,
+        "correct_route": true
+      },
+      {
+        "route": "S",
+        "ids": [
+          100
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 222.7,
+        "input": 354,
+        "output": 5,
+        "calls": 2,
+        "id": "L09",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          100
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 224.6,
+        "input": 357,
+        "output": 5,
+        "calls": 2,
+        "id": "L10",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          100
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 216.98,
+        "input": 351,
+        "output": 5,
+        "calls": 2,
+        "id": "L11",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          100
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 224.35,
+        "input": 348,
+        "output": 5,
+        "calls": 2,
+        "id": "L12",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          100
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 218.87,
+        "input": 350,
+        "output": 5,
+        "calls": 2,
+        "id": "L13",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          100
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 205.84,
+        "input": 332,
+        "output": 5,
+        "calls": 2,
+        "id": "L14",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          100
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 211.22,
+        "input": 337,
+        "output": 5,
+        "calls": 2,
+        "id": "L15",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          100
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 228.07,
+        "input": 354,
+        "output": 5,
+        "calls": 2,
+        "id": "L16",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          100
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 224.76,
+        "input": 334,
+        "output": 5,
+        "calls": 2,
+        "id": "L17",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          123
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 210.98,
+        "input": 330,
+        "output": 5,
+        "calls": 2,
+        "id": "L18",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          123
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 221.47,
+        "input": 336,
+        "output": 5,
+        "calls": 2,
+        "id": "L19",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          100
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 208.39,
+        "input": 330,
+        "output": 5,
+        "calls": 2,
+        "id": "L20",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          100
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 219.2,
+        "input": 336,
+        "output": 5,
+        "calls": 2,
+        "id": "L21",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          123
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 206.08,
+        "input": 330,
+        "output": 5,
+        "calls": 2,
+        "id": "L22",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          123
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 207.93,
+        "input": 330,
+        "output": 5,
+        "calls": 2,
+        "id": "L23",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          123
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 230.58,
+        "input": 334,
+        "output": 5,
+        "calls": 2,
+        "id": "L24",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          123
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 206.44,
+        "input": 318,
+        "output": 5,
+        "calls": 2,
+        "id": "L25",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          123
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 205.91,
+        "input": 322,
+        "output": 5,
+        "calls": 2,
+        "id": "L26",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          100
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 209.42,
+        "input": 322,
+        "output": 5,
+        "calls": 2,
+        "id": "L27",
+        "passed": false,
+        "correct_route": false
+      },
+      {
+        "route": "S",
+        "ids": [
+          100
+        ],
+        "reason": "invalid_ids",
+        "missing": 0,
+        "tools": 1,
+        "ms": 209.25,
+        "input": 331,
+        "output": 5,
+        "calls": 2,
+        "id": "L28",
+        "passed": false,
+        "correct_route": false
+      }
+    ]
+  },
+  "packages": {
+    "mlx": "0.32.5",
+    "mlx-lm": "0.32.2",
+    "transformers": "5.27.1"
+  },
+  "data_sha256": "58270b975ef0bf90e2508877cfeb59c428b8d4c461632177cc23d704048a0434",
+  "model_sha256": "392e8d466d56100ada00eb82031fb854297fc9e389b7d303eba3af114e87bce2",
+  "prompts_sha256": "7ddcc7715a5ef18f14b6b67c10ec43e210cf9a4af2f8a9055885d676386a122e"
+}

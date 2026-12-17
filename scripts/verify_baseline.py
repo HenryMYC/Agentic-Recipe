@@ -27,7 +27,7 @@ def verify(agent):
         pool = [c for c in spec["candidates"] if "pool" not in case or c["recipe_id"] in case["pool"]]
         state = agent.DialogueState()
 
-        def lookup(*args, exclude_recipe_ids, **kwargs):
+        def lookup(*args, exclude_recipe_ids, pool=pool, **kwargs):
             return [c for c in pool if c["recipe_id"] not in exclude_recipe_ids]
 
         with patch.object(agent, "retrieve_recipes", side_effect=lookup) as search:

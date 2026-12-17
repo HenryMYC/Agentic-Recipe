@@ -67,6 +67,7 @@ def safe_load_json_obj(text: str) -> Optional[Dict[str, Any]]:
 # Text helpers
 # -------------------------
 
+
 def dedup_keep_order(xs: Sequence[str]) -> List[str]:
     seen: Set[str] = set()
     out: List[str] = []
@@ -97,7 +98,9 @@ _ASK_HINT_RE = re.compile(
 )
 
 # Provide-info patterns
-_INFO_HINT_RE = re.compile(r"(不吃|不能吃|过敏|忌口|无忌口|没有忌口|都能吃|冰箱里|家里有|只有|现有|食材)", re.I)
+_INFO_HINT_RE = re.compile(
+    r"(不吃|不能吃|过敏|忌口|无忌口|没有忌口|都能吃|冰箱里|家里有|只有|现有|食材)", re.I
+)
 
 # Greeting/exit handled elsewhere
 
@@ -122,7 +125,10 @@ def parse_ingredient_list(text: str) -> List[str]:
     t = (text or "").strip()
 
     # If user says "冰箱里有: 牛肉、土豆"
-    m = re.search(r"(?:冰箱里|家里|现有|只有|就这些|就这点|食材)?(?:主要)?(?:有|只有)\s*[:：]?\s*([^\n。！？!?\r]+)", t)
+    m = re.search(
+        r"(?:冰箱里|家里|现有|只有|就这些|就这点|食材)?(?:主要)?(?:有|只有)\s*[:：]?\s*([^\n。！？!?\r]+)",
+        t,
+    )
     seg = m.group(1) if m else t
 
     # split
@@ -144,10 +150,39 @@ def parse_ingredient_list(text: str) -> List[str]:
     return dedup_keep_order(out)
 
 
-
 # A restriction can precede or follow the object. Never treat "不要这个" as an ingredient.
-_RESTRICT = re.compile(r"不能(?:吃|放|加)|不要(?:吃|放|加)?|不吃|不放|不加|避免|忌口(?:是|有)?|忌(?!口)|禁用")
+_RESTRICT = re.compile(
+    r"不能(?:吃|放|加)|不要(?:吃|放|加)?|不吃|不放|不加|避免|忌口(?:是|有)?|忌(?!口)|禁用"
+)
 _FOOD_LIST = re.compile(rf"[、和及/\s]+|也(?={_RESTRICT.pattern})")
+
+
+def join_food_lists(text: str) -> str:
+    """Allow commas within explicit food lists, without absorbing the next request."""
+    if not re.search("[，,]", text):
+        return text
+    from ...knowledge.constraints import VOCAB
+
+    def known(value):
+        return all(word.strip() in VOCAB for word in re.split("[、和及/]", value.strip()))
+
+    def join(match):
+        parts = []
+        for part in re.split("[，,]", match[0]):
+            if parts:
+                prior = parts[-1].strip()
+                cue = re.search(rf"(?:{_RESTRICT.pattern}|喜欢|偏爱|过敏原是)\s*[:：]?\s*(.+)$", prior)
+                allergy = re.search(r"对(.+)$", prior)
+                item = part.strip()
+                if (cue and known(cue[1]) and known(item)) or (
+                    allergy and known(allergy[1]) and known(item.removesuffix("过敏"))
+                ):
+                    parts[-1] = prior + "、" + item
+                    continue
+            parts.append(part)
+        return "，".join(parts)
+
+    return re.sub(r"[^。；;！？!?\n]+", join, text)
 
 
 def parse_taboos(text: str) -> List[str]:
