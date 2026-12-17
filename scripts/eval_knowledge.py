@@ -138,7 +138,8 @@ def inspect(results, root):
 
 JUDGE = Path("docs/reports/phase3.7-judge.json")
 FEW = JUDGE.with_name("phase3.7-few.json")
-REPORT = Path("docs/reports/phase3.7.json")
+REPORT = Path("docs/reports/phase3.8-replay.json")
+LEGACY = Path("docs/reports/phase3.7.json")
 BASE = Path("docs/reports/phase3.6-agent.json")
 
 
@@ -187,10 +188,13 @@ def agreement(grades, predictions):
     )
 
 
-def summarize(results):
+def summarize(results, *, historical=False):
     from agentic_recipe.knowledge.constraints import VERSION
     from agentic_recipe.knowledge.catalog import RULE_VERSION
 
+    if historical:
+        VERSION = "90fa525ee897e6c819e5e0ded9a8a949a5f586bbc4a24be2ab85a861ddda87be"
+        RULE_VERSION = json.loads(Path("docs/reports/phase3.7-catalog.json").read_text())["rules"]
     base, pool, labels, judge = [json.loads(p.read_text()) for p in (BASE, POOL, LABELS, JUDGE)]
     if (
         base["cases_sha256"] != file_hash(CASES)
@@ -299,6 +303,10 @@ def main():
     if args.review_dir:
         review_forms(args.root, args.review_dir)
         return
+    if args.verify:
+        archived = json.loads(LEGACY.read_text())
+        if summarize(archived["results"], historical=True) != archived:
+            raise ValueError("historical report mismatch")
     if args.verify or args.live:
         prior = json.loads(args.report.read_text())
         report = summarize(prior["results"])

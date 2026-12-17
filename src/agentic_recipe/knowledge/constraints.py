@@ -12,15 +12,22 @@ from ..ingredients import ALIASES
 
 # Direct parent links. Ambiguous sources and possible ingredients are not IS_A.
 GROUPS = {
+    "坚果": "核桃 杏仁 腰果 榛子 开心果 板栗 松子 巴旦木",
+    "核桃": "核桃仁 核桃粉",
+    "杏仁": "杏仁粉 杏仁片",
+    "酒": "料酒 黄酒 白酒 米酒 朗姆酒 红酒 啤酒 葡萄酒",
+    "小麦": "面粉",
+    "淀粉": "木薯粉 玉米淀粉 水淀粉 土豆淀粉 生粉",
+    "大豆": "豆腐 豆浆 黄豆 腐竹",
     "糖": "白糖 红糖 冰糖 细砂糖",
     "肉类": "猪肉 牛肉 羊肉 鸡肉 鸭肉",
     "猪肉": "猪五花肉 猪里脊 猪梅花肉 猪排 猪蹄 猪肝 猪腰 猪肚 猪血 猪肉末 猪肉馅 猪油 猪排骨 猪肉丝",
     "牛肉": "牛腩 牛里脊 肥牛 牛排 牛腱 牛筋 牛肉末 牛肉馅 牛排骨 牛肉丝",
     "羊肉": "羊排 羊腿 羊蝎子 羊腩 羊里脊 羊肉末 羊肉馅",
-    "鸡肉": "鸡腿 鸡胸肉 鸡翅 鸡里脊 鸡肉末 鸡肉馅",
+    "鸡肉": "鸡爪 鸡腿 鸡胸肉 鸡翅 鸡里脊 鸡肉末 鸡肉馅",
     "海鲜": "虾 蟹 鱼 贝 鱿鱼 章鱼 海参",
     "虾": "虾仁 虾皮 虾米",
-    "鱼": "带鱼 黄花鱼 三文鱼 金枪鱼 鳕鱼 鲈鱼 鱼籽",
+    "鱼": "草鱼 青鱼 鲤鱼 鳊鱼 鲳鱼 黑鱼 鲫鱼 鳜鱼 大头鱼 带鱼 黄花鱼 三文鱼 金枪鱼 鳕鱼 鲈鱼 鱼籽",
     "贝": "蛤蜊 扇贝 生蚝 鲍鱼",
     "乳制品": "牛奶 羊奶 奶粉 奶油 黄油 奶酪 酸奶 炼乳 乳清粉 乳糖",
     "奶粉": "全脂奶粉 脱脂奶粉",
@@ -28,14 +35,26 @@ GROUPS = {
     "花生": "花生酱 花生油",
     "葱": "大葱 小葱 葱花 香葱 葱末",
     "蒜": "蒜蓉 蒜末 蒜瓣 蒜头",
-    "辣": "辣椒 小米椒 朝天椒 剁椒 郫县豆瓣 豆瓣酱 辣酱 麻辣 火锅底料",
+    "辣": "尖椒 泡椒 辣椒 小米椒 朝天椒 剁椒 郫县豆瓣 豆瓣酱 辣酱 麻辣 火锅底料",
     "洋葱": "洋葱末 洋葱丝 洋葱粉",
     "芝麻": "黑芝麻 白芝麻",
     "醋": "香醋 白醋 米醋 陈醋",
-    "面粉": "低筋面粉 高筋面粉 中筋面粉",
+    "面粉": "全麦粉 低筋面粉 高筋面粉 中筋面粉",
 }
 SYNONYMS = {
     **{k: v for k, v in ALIASES.items() if k != "番茄炒鸡蛋"},
+    "鸡": "鸡肉",
+    "鸭": "鸭肉",
+    "全蛋": "鸡蛋",
+    "低粉": "低筋面粉",
+    "低筋粉": "低筋面粉",
+    "高粉": "高筋面粉",
+    "高筋粉": "高筋面粉",
+    "中粉": "中筋面粉",
+    "中筋粉": "中筋面粉",
+    "凤爪": "鸡爪",
+    "芫荽": "香菜",
+    "花生米": "花生",
     "猪里脊肉": "猪里脊",
     "牛里脊肉": "牛里脊",
     "羊里脊肉": "羊里脊",
@@ -78,7 +97,11 @@ SYNONYMS = {
 }
 # Add high-frequency ingredients without inventing relationships.
 BASIC = set(
-    """洋葱 洋葱末 洋葱丝 洋葱粉 鸭蛋 鹌鹑蛋 蛋白 紫菜 胡萝卜 白萝卜 香菜 小米 玉米
+    """桂圆 口蘑 木瓜 十三香 孜然粉 粉丝 红豆 山药 青菜 草莓 冬瓜 小苏打 苹果 萝卜 葡萄干 杏鲍菇 白胡椒
+豆豉 莲子 粘米粉 酸菜 香蕉 陈皮 红薯 百合 菠萝 抹茶粉 粉条 芒果 椰浆 孜然 豆芽 包菜
+绿豆 娃娃菜 胡椒 红萝卜 草果 西葫芦 椰蓉 芋头 薏米 豌豆 蜜枣 梨 青豆 冬笋 香草精
+百香果 冰块 海带 年糕 芦笋 海苔 苦瓜 西芹 莴笋 彩椒 小茴香 黑巧克力 节藕 丝瓜 银耳
+洋葱 洋葱末 洋葱丝 洋葱粉 鸭蛋 鹌鹑蛋 蛋白 紫菜 胡萝卜 白萝卜 香菜 小米 玉米
 番茄 土豆 西兰花 黄瓜 生抽 老抽 酱油 蚝油 盐 糖 白糖 红糖 冰糖 细砂糖 水 淀粉
 玉米淀粉 水淀粉 料酒 油 食用油 玉米油 芝麻油 香油 植物油 色拉油 橄榄油 花椒油 辣椒油
 鸡精 味精 花椒 八角 胡椒粉 白胡椒粉 黑胡椒 干辣椒 辣椒粉 醋 白醋 陈醋 香醋 桂皮 香叶
@@ -89,6 +112,19 @@ BASIC = set(
 )
 # A policy may block a broad possible source without claiming a confirmed presence.
 POSSIBLE = {
+    "味极鲜": "大豆 小麦",
+    "馅料": "*",
+    "鸡粉": "鸡肉",
+    "高汤": "肉类 海鲜",
+    "吉利丁片": "肉类 鱼",
+    "沙拉酱": "鸡蛋 乳制品",
+    "面包糠": "小麦",
+    "饺子皮": "小麦",
+    "甜面酱": "小麦 大豆",
+    "老干妈": "辣 花生 大豆",
+    "黑巧克力": "乳制品",
+    "皮蛋": "鸭蛋 鸡蛋",
+    "十三香": "*",
     "里脊": "猪肉 牛肉 羊肉 鸡肉",
     "肉末": "猪肉 牛肉 羊肉 鸡肉",
     "肉馅": "猪肉 牛肉 羊肉 鸡肉",
@@ -138,12 +174,13 @@ SYNONYMS.update(
 PARENTS = {item: parent for parent, children in GROUPS.items() for item in children.split()}
 NAMES = BASIC | set(PARENTS) | set(GROUPS) | set(SYNONYMS.values()) | set(POSSIBLE)
 # Single-letter species aliases are valid user restrictions, not arbitrary substring matches.
-VOCAB = NAMES | {x for x in SYNONYMS if x not in {"猪", "牛", "羊"}}
+SPECIES = {"猪", "牛", "羊", "鸡", "鸭"}
+VOCAB = NAMES | {x for x in SYNONYMS if x not in SPECIES}
 PATTERN = re.compile("|".join(map(re.escape, sorted(VOCAB, key=lambda w: (-len(w), w)))))
 NEGATION = re.compile(r"(?:无|不含|不放|免|不加|去掉)\s*$")
 VERSION = sha256(
     json.dumps(
-        [GROUPS, SYNONYMS, POSSIBLE, sorted(BASIC), NEGATION.pattern, "food-v3"], sort_keys=True
+        [GROUPS, SYNONYMS, POSSIBLE, sorted(BASIC), NEGATION.pattern, "food-v5"], sort_keys=True
     ).encode()
 ).hexdigest()
 
@@ -167,6 +204,9 @@ CLOSURE = {word: ancestors(word) for word in NAMES}
 
 
 def mentions(text):
+    if text.strip() in SPECIES:
+        yield text.strip(), canonical(text), False
+        return
     for m in PATTERN.finditer(text):
         yield m.group(), canonical(m.group()), bool(NEGATION.search(text[: m.start()]))
 

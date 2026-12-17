@@ -54,6 +54,11 @@ def main():
     parser.add_argument("--root", type=Path, default=Path("outputs/xcf"))
     parser.add_argument("--model", type=Path, default=Path("outputs/phase3/model"))
     parser.add_argument("--out", type=Path, default=Path("outputs/judge37.json"))
+    parser.add_argument(
+        "--reuse-prefix",
+        action="store_true",
+        help="Only reuse the exact token prefix shared with the previous example",
+    )
     parser.add_argument("--few-shot", action="store_true")
     args = parser.parse_args()
     data = json.loads(LABELS.read_text())
@@ -65,6 +70,11 @@ def main():
         (token,) = tok.encode(str(i), add_special_tokens=False)
         digits.append(token)
     preds = {}
+    if args.reuse_prefix:
+        from mlx_lm.models.cache import make_prompt_cache, trim_prompt_cache
+
+        cache = make_prompt_cache(model)
+        previous = []
     with closing(sqlite3.connect((args.root / "rag.db").resolve().as_uri() + "?mode=ro", uri=True)) as db:
         for c in json.loads(CASES.read_text()):
             cid = c["case_id"]
@@ -90,7 +100,19 @@ def main():
                 )
                 if hasattr(tokens, "keys"):
                     tokens = tokens["input_ids"]
-                logits = model(mx.array([tokens]))[0, -1]
+                if args.reuse_prefix:
+                    shared = 0
+                    for a, b in zip(previous, tokens[:-1]):
+                        if a != b:
+                            break
+                        shared += 1
+                    drop = len(previous) - shared
+                    if drop and trim_prompt_cache(cache, drop) != drop:
+                        raise RuntimeError("prefix cache length mismatch")
+                    logits = model(mx.array([tokens[shared:]]), cache=cache)[0, -1]
+                    previous = tokens
+                else:
+                    logits = model(mx.array([tokens]))[0, -1]
                 preds[cid][rid] = int(mx.argmax(logits[mx.array(digits)]).item())
             print(cid, flush=True)
     hashes = {
@@ -100,6 +122,7 @@ def main():
         json.dumps(
             dict(
                 model=hashes,
+                **({"reuse_prefix": True} if args.reuse_prefix else {}),
                 labels_sha256=digest(LABELS),
                 few_shot=args.few_shot,
                 prompt_sha256=sha256(json.dumps(messages(args.few_shot, {})).encode()).hexdigest(),

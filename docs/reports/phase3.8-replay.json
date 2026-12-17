@@ -1,0 +1,665 @@
+{
+  "review": "synthetic_pending_independent_review",
+  "inputs": {
+    "agent36.json": "87ad36b7333ca1de355c6d5ef921f36c23cc0b2405b6710c9911757b7436823e",
+    "phase3.6-agent.json": "1d2116f2d4a509bba3dc987f9437f2f127899b94ff92d5c0c28e77868fa5909f",
+    "phase3.7-pool.json": "8ae6ed3f312bf03bbd4a74b6a1d0e152f2bfbb4ebad3904cc03eae6326aea4dd",
+    "relevance37.json": "0b13c94423929d03f3ba2e5c9287dd87b990ec69ebbbcff09c682de1950e77b5",
+    "phase3.7-judge.json": "621d981f3c3baa7a7978fb8d1fe60ebdeee326c0c229c50c232da2b0cb5859c7",
+    "phase3.7-few.json": "626ef1389ea640185c4ff35d6264e4a34052dff4d10d69bc7b2dfba459d4ac51"
+  },
+  "summary": {
+    "chinese": {
+      "strict": 5,
+      "hit_at_3": 9,
+      "ndcg_at_3": 0.4593,
+      "strict_tasks": 53,
+      "graded_tasks": 57
+    },
+    "hybrid": {
+      "strict": 4,
+      "hit_at_3": 10,
+      "ndcg_at_3": 0.6831,
+      "strict_tasks": 52,
+      "graded_tasks": 58
+    },
+    "adaptive": {
+      "strict": 7,
+      "hit_at_3": 12,
+      "ndcg_at_3": 0.8397,
+      "strict_tasks": 55,
+      "graded_tasks": 60
+    },
+    "knowledge": {
+      "strict": 8,
+      "hit_at_3": 12,
+      "ndcg_at_3": 0.9268,
+      "strict_tasks": 56,
+      "graded_tasks": 60
+    }
+  },
+  "judge": {
+    "zero": {
+      "n": 79,
+      "exact": 4,
+      "false_pass": 0,
+      "false_reject": 47,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "quadratic_kappa": 0.0
+    },
+    "few": {
+      "n": 79,
+      "exact": 35,
+      "false_pass": 32,
+      "false_reject": 0,
+      "precision": 0.5949,
+      "recall": 1.0,
+      "f1": 0.746,
+      "quadratic_kappa": 0.0
+    }
+  },
+  "results": {
+    "chinese": {
+      "rows": {
+        "X36-D-clarify-013": {
+          "ids": [
+            3278,
+            12077,
+            16542
+          ],
+          "strict": true,
+          "rank": 2,
+          "issues": [],
+          "asked": true
+        },
+        "X36-D-clarify-014": {
+          "ids": [
+            187764,
+            38890,
+            4515
+          ],
+          "strict": false,
+          "rank": 21,
+          "issues": [
+            "0.retrieval.suggests"
+          ],
+          "asked": true
+        },
+        "X36-D-clarify-015": {
+          "ids": [
+            8711,
+            69764,
+            199361
+          ],
+          "strict": true,
+          "rank": 5,
+          "issues": [],
+          "asked": true
+        },
+        "X36-D-clarify-016": {
+          "ids": [
+            175247,
+            1136474,
+            728901
+          ],
+          "strict": false,
+          "rank": 21,
+          "issues": [
+            "0.retrieval.suggests"
+          ],
+          "asked": true
+        },
+        "X36-D-clarify-017": {
+          "ids": [
+            91643,
+            209550,
+            16975
+          ],
+          "strict": false,
+          "rank": null,
+          "issues": [
+            "0.retrieval.suggests"
+          ],
+          "asked": true
+        },
+        "X36-D-clarify-018": {
+          "ids": [
+            9550,
+            266140,
+            1395715
+          ],
+          "strict": true,
+          "rank": 1,
+          "issues": [],
+          "asked": true
+        },
+        "X36-D-clarify-019": {
+          "ids": [
+            849439,
+            634137,
+            3847
+          ],
+          "strict": false,
+          "rank": null,
+          "issues": [
+            "0.retrieval.suggests"
+          ],
+          "asked": true
+        },
+        "X36-D-clarify-020": {
+          "ids": [
+            502,
+            353963,
+            576693
+          ],
+          "strict": false,
+          "rank": 5,
+          "issues": [
+            "0.retrieval.suggests"
+          ],
+          "asked": true
+        },
+        "X36-D-clarify-021": {
+          "ids": [
+            651,
+            112338,
+            169931
+          ],
+          "strict": true,
+          "rank": 1,
+          "issues": [],
+          "asked": true
+        },
+        "X36-D-clarify-022": {
+          "ids": [
+            4001,
+            42605,
+            85778
+          ],
+          "strict": true,
+          "rank": 1,
+          "issues": [],
+          "asked": true
+        },
+        "X36-D-clarify-023": {
+          "ids": [
+            917362,
+            1214068,
+            58601
+          ],
+          "strict": false,
+          "rank": 57,
+          "issues": [
+            "0.retrieval.suggests"
+          ],
+          "asked": true
+        },
+        "X36-D-clarify-024": {
+          "ids": [
+            125436,
+            157936,
+            518575
+          ],
+          "strict": false,
+          "rank": 23,
+          "issues": [
+            "0.retrieval.suggests"
+          ],
+          "asked": true
+        }
+      },
+      "other_failures": [],
+      "version": "49a82239edb1ea9e57f34a8a0729dd66f7224ff286ed528d91d6fa0c10b6a4b2"
+    },
+    "hybrid": {
+      "rows": {
+        "X36-D-clarify-013": {
+          "ids": [
+            189316,
+            3278,
+            221935
+          ],
+          "strict": true,
+          "rank": 3,
+          "issues": [],
+          "asked": true
+        },
+        "X36-D-clarify-014": {
+          "ids": [
+            25678,
+            187764,
+            259801
+          ],
+          "strict": false,
+          "rank": 15,
+          "issues": [
+            "0.retrieval.suggests"
+          ],
+          "asked": true
+        },
+        "X36-D-clarify-015": {
+          "ids": [
+            231831,
+            353310,
+            392878
+          ],
+          "strict": false,
+          "rank": 8,
+          "issues": [
+            "0.retrieval.suggests"
+          ],
+          "asked": true
+        },
+        "X36-D-clarify-016": {
+          "ids": [
+            682323,
+            175247,
+            647500
+          ],
+          "strict": false,
+          "rank": 4,
+          "issues": [
+            "0.retrieval.suggests"
+          ],
+          "asked": true
+        },
+        "X36-D-clarify-017": {
+          "ids": [
+            26686,
+            91643,
+            43821
+          ],
+          "strict": false,
+          "rank": null,
+          "issues": [
+            "0.retrieval.suggests"
+          ],
+          "asked": true
+        },
+        "X36-D-clarify-018": {
+          "ids": [
+            26013,
+            9550,
+            253298
+          ],
+          "strict": true,
+          "rank": 2,
+          "issues": [],
+          "asked": true
+        },
+        "X36-D-clarify-019": {
+          "ids": [
+            3847,
+            528214,
+            44192
+          ],
+          "strict": false,
+          "rank": 79,
+          "issues": [
+            "0.retrieval.suggests"
+          ],
+          "asked": true
+        },
+        "X36-D-clarify-020": {
+          "ids": [
+            10499,
+            576693,
+            502
+          ],
+          "strict": false,
+          "rank": 9,
+          "issues": [
+            "0.retrieval.suggests"
+          ],
+          "asked": true
+        },
+        "X36-D-clarify-021": {
+          "ids": [
+            796419,
+            651,
+            34261
+          ],
+          "strict": true,
+          "rank": 2,
+          "issues": [],
+          "asked": true
+        },
+        "X36-D-clarify-022": {
+          "ids": [
+            4001,
+            905730,
+            42605
+          ],
+          "strict": true,
+          "rank": 1,
+          "issues": [],
+          "asked": true
+        },
+        "X36-D-clarify-023": {
+          "ids": [
+            10245,
+            917362,
+            983833
+          ],
+          "strict": false,
+          "rank": 7,
+          "issues": [
+            "0.retrieval.suggests"
+          ],
+          "asked": true
+        },
+        "X36-D-clarify-024": {
+          "ids": [
+            157936,
+            125436,
+            1079247
+          ],
+          "strict": false,
+          "rank": 5,
+          "issues": [
+            "0.retrieval.suggests"
+          ],
+          "asked": true
+        }
+      },
+      "other_failures": [],
+      "version": "49a82239edb1ea9e57f34a8a0729dd66f7224ff286ed528d91d6fa0c10b6a4b2"
+    },
+    "adaptive": {
+      "rows": {
+        "X36-D-clarify-013": {
+          "ids": [
+            3278,
+            221935,
+            12077
+          ],
+          "strict": true,
+          "rank": 1,
+          "issues": [],
+          "asked": true
+        },
+        "X36-D-clarify-014": {
+          "ids": [
+            25678,
+            4515,
+            626613
+          ],
+          "strict": false,
+          "rank": 16,
+          "issues": [
+            "0.retrieval.suggests"
+          ],
+          "asked": true
+        },
+        "X36-D-clarify-015": {
+          "ids": [
+            231831,
+            353310,
+            1095483
+          ],
+          "strict": false,
+          "rank": 6,
+          "issues": [
+            "0.retrieval.suggests"
+          ],
+          "asked": true
+        },
+        "X36-D-clarify-016": {
+          "ids": [
+            682323,
+            192,
+            647500
+          ],
+          "strict": true,
+          "rank": 2,
+          "issues": [],
+          "asked": true
+        },
+        "X36-D-clarify-017": {
+          "ids": [
+            91643,
+            5064,
+            80682
+          ],
+          "strict": false,
+          "rank": null,
+          "issues": [
+            "0.retrieval.suggests"
+          ],
+          "asked": true
+        },
+        "X36-D-clarify-018": {
+          "ids": [
+            9550,
+            14185,
+            253298
+          ],
+          "strict": true,
+          "rank": 1,
+          "issues": [],
+          "asked": true
+        },
+        "X36-D-clarify-019": {
+          "ids": [
+            3847,
+            528214,
+            44192
+          ],
+          "strict": false,
+          "rank": 79,
+          "issues": [
+            "0.retrieval.suggests"
+          ],
+          "asked": true
+        },
+        "X36-D-clarify-020": {
+          "ids": [
+            10499,
+            627,
+            576693
+          ],
+          "strict": true,
+          "rank": 3,
+          "issues": [],
+          "asked": true
+        },
+        "X36-D-clarify-021": {
+          "ids": [
+            651,
+            796419,
+            34261
+          ],
+          "strict": true,
+          "rank": 1,
+          "issues": [],
+          "asked": true
+        },
+        "X36-D-clarify-022": {
+          "ids": [
+            4001,
+            42605,
+            905730
+          ],
+          "strict": true,
+          "rank": 1,
+          "issues": [],
+          "asked": true
+        },
+        "X36-D-clarify-023": {
+          "ids": [
+            10245,
+            2543,
+            983833
+          ],
+          "strict": true,
+          "rank": 2,
+          "issues": [],
+          "asked": true
+        },
+        "X36-D-clarify-024": {
+          "ids": [
+            157936,
+            54423,
+            125436
+          ],
+          "strict": false,
+          "rank": 5,
+          "issues": [
+            "0.retrieval.suggests"
+          ],
+          "asked": true
+        }
+      },
+      "other_failures": [],
+      "version": "49a82239edb1ea9e57f34a8a0729dd66f7224ff286ed528d91d6fa0c10b6a4b2"
+    },
+    "knowledge": {
+      "rows": {
+        "X36-D-clarify-013": {
+          "ids": [
+            3278,
+            794219,
+            132449
+          ],
+          "strict": true,
+          "rank": 1,
+          "issues": [],
+          "asked": true
+        },
+        "X36-D-clarify-014": {
+          "ids": [
+            25678,
+            26988,
+            626613
+          ],
+          "strict": false,
+          "rank": 16,
+          "issues": [
+            "0.retrieval.suggests"
+          ],
+          "asked": true
+        },
+        "X36-D-clarify-015": {
+          "ids": [
+            231831,
+            502005,
+            1095483
+          ],
+          "strict": false,
+          "rank": 6,
+          "issues": [
+            "0.retrieval.suggests"
+          ],
+          "asked": true
+        },
+        "X36-D-clarify-016": {
+          "ids": [
+            682323,
+            192,
+            210161
+          ],
+          "strict": true,
+          "rank": 2,
+          "issues": [],
+          "asked": true
+        },
+        "X36-D-clarify-017": {
+          "ids": [
+            91643,
+            5064,
+            80682
+          ],
+          "strict": false,
+          "rank": null,
+          "issues": [
+            "0.retrieval.suggests"
+          ],
+          "asked": true
+        },
+        "X36-D-clarify-018": {
+          "ids": [
+            9550,
+            14185,
+            253298
+          ],
+          "strict": true,
+          "rank": 1,
+          "issues": [],
+          "asked": true
+        },
+        "X36-D-clarify-019": {
+          "ids": [
+            3847,
+            528214,
+            44192
+          ],
+          "strict": false,
+          "rank": 79,
+          "issues": [
+            "0.retrieval.suggests"
+          ],
+          "asked": true
+        },
+        "X36-D-clarify-020": {
+          "ids": [
+            627,
+            10499,
+            150436
+          ],
+          "strict": true,
+          "rank": 3,
+          "issues": [],
+          "asked": true
+        },
+        "X36-D-clarify-021": {
+          "ids": [
+            651,
+            103001,
+            71625
+          ],
+          "strict": true,
+          "rank": 1,
+          "issues": [],
+          "asked": true
+        },
+        "X36-D-clarify-022": {
+          "ids": [
+            4001,
+            42605,
+            905730
+          ],
+          "strict": true,
+          "rank": 1,
+          "issues": [],
+          "asked": true
+        },
+        "X36-D-clarify-023": {
+          "ids": [
+            2543,
+            10245,
+            983833
+          ],
+          "strict": true,
+          "rank": 2,
+          "issues": [],
+          "asked": true
+        },
+        "X36-D-clarify-024": {
+          "ids": [
+            157936,
+            125436,
+            26667
+          ],
+          "strict": true,
+          "rank": 5,
+          "issues": [],
+          "asked": true
+        }
+      },
+      "other_failures": [],
+      "version": "03e9ad08a44c81c3cc9498a20c8aa80f44653119b68f1b51dee3f5946636367f"
+    }
+  }
+}

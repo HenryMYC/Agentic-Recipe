@@ -52,6 +52,9 @@ def corpus(tmp_path):
         ("凉拌白菜", "凉拌白菜", "白菜", "洗净"),
         ("拌面", "花生拌面", "面条", "煮开"),
         ("豆腐", "豆腐", "牛里脊", "切片"),
+        ("自写例子", "自写例子", "测试配料甲", "装盘"),
+        ("鸡蛋汤", "鸡蛋汤", "葱花", "撒上葱花即可"),
+        ("清汤", "清汤", "香菜", "撒上香菜即可"),
     ]
     path = tmp_path / "demo.jsonl"
     path.write_text(
@@ -211,7 +214,7 @@ def test_resume_only_known_titles_and_same_policy(corpus):
 
 @pytest.mark.skipif(not os.getenv("RECIPE_TEST_KNOWLEDGE"), reason="requires private corpus and catalog")
 def test_every_materialized_substitution():
-    manifest = json.loads(Path("docs/reports/phase3.7-catalog.json").read_text())
+    manifest = json.loads(Path("docs/reports/phase3.8-catalog.json").read_text())
     with closing(
         CorpusStore(os.environ["RECIPE_TEST_CORPUS"], knowledge_dir=os.environ["RECIPE_TEST_KNOWLEDGE"])
     ) as store:
@@ -237,3 +240,25 @@ def test_instructions_preserve_historical_prompts():
     for name in ("recipe-search", "recipe-adaptation"):
         assert "知识库" not in instructions(name, detailed=True)
         assert "知识库" in instructions(name, knowledge=True)
+
+
+def test_local_queue_references_and_refusal_to_overwrite(corpus, tmp_path):
+    from scripts.knowledge_queue import export
+
+    _, root, kb = corpus
+    path = tmp_path / "terms.json"
+    result = export(root, kb, path, 10)
+    row = next(r for r in json.loads(path.read_text())["rows"] if r["term"] == "测试配料甲")
+    assert result["terms"] >= 1 and row["frequency"] == 1 and row["decision"] is None
+    assert row["sources"] == [dict(recipe_id=9, position=1, text="测试配料甲")]
+    with pytest.raises(FileExistsError):
+        export(root, kb, path, 10)
+
+
+def test_garnish_user_constraints_and_source_allergy(corpus):
+    store, _, _ = corpus
+    r = ask(store, "鸡蛋汤把葱花换成香菜")
+    assert r.adaptation["role"] == "garnish" and r.evidence[0]["step_ids"] == [2]
+    assert ask(store, "我不吃葱，清汤把香菜换成葱花").status == "no_solution"
+    assert ask(store, "我对葱过敏，鸡蛋汤把葱花换成香菜").status == "no_solution"
+    assert ask(store, "我不吃芫荽，鸡蛋汤把葱花换成香菜").status == "no_solution"

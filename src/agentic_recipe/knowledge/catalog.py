@@ -14,7 +14,7 @@ from tempfile import TemporaryDirectory
 
 from ..ingredients import ingredient, normalized
 from ..RAG.corpus import file_hash
-from .constraints import CLOSURE, SYNONYMS, VERSION, mentions
+from .constraints import CLOSURE, SYNONYMS, VERSION, mentions, decide
 
 ALIASES = {
     "西红柿炒蛋": "番茄炒蛋",
@@ -45,8 +45,12 @@ PREFIX = re.compile(r"^(家常版?|家庭版|简易版?|快手版?|懒人版|川
 METHODS = ("炒", "蒸", "拌", "煮", "烤", "炖", "焖", "炸", "煎", "烧", "拍")
 # Context-specific substitutions. Apply only to unambiguous cold dressing mentions.
 DRESSINGS = (("香醋", "米醋"), ("香醋", "陈醋"), ("白醋", "米醋"), ("米醋", "香醋"))
+GARNISH = (("白芝麻", "黑芝麻"), ("黑芝麻", "白芝麻"), ("葱花", "香菜"), ("香菜", "葱花"))
+ROLES = {**{pair: "cold_dressing" for pair in DRESSINGS}, **{pair: "garnish" for pair in GARNISH}}
 RULE_VERSION = sha256(
-    json.dumps([VERSION, LINKS, PREFIX.pattern, METHODS, DRESSINGS, "catalog-v3"], sort_keys=True).encode()
+    json.dumps(
+        [VERSION, LINKS, PREFIX.pattern, METHODS, DRESSINGS, GARNISH, "catalog-v5"], sort_keys=True
+    ).encode()
 ).hexdigest()
 
 
@@ -101,6 +105,80 @@ def dressing_steps(ref, old):
     ):
         return []
     return changed
+
+
+def garnish_steps(ref, old, new):
+    # Only a single plain final topping. Exclude simultaneous use of both ingredients.
+    if not ref["steps"] or any(
+        new in part
+        for part in [ref["name"], ref.get("original_title", ""), *ref["ingredients"], *ref["steps"]]
+    ):
+        return []
+    if old in ref["name"] or old in ref.get("original_title", ""):
+        return []
+    items = [s for s in ref["ingredients"] if old in s]
+    if len(items) != 1 or ingredient(items[0]) != old or re.search(r"[（(]|熟|生|或|可不|可选", items[0]):
+        return []
+    step = ref["steps"][-1]
+    if sum(s.count(old) for s in ref["steps"]) != 1 or not re.search(
+        r"撒(?:入|点|上|些|上点|上一点|上少许|上适量|上一些|少许|适量|一点)?"
+        + old
+        + r"(?:[，。！、,.! ]|即可|点缀|装饰|$)",
+        step,
+    ):
+        return []
+    if re.search(r"不|没有|省略|无需|或者|可选|换|代替|如果|任选|可用|[（(]", step) or re.search(
+        r"炒|煮|炸|蒸|焖|加热|烤|烧|再放|下锅", step.split(old)[-1]
+    ):
+        return []
+    return [len(ref["steps"])]
+
+
+def make_patch(rid, source, old, new, changed):
+    return dict(
+        source_id=rid,
+        role=ROLES[old, new],
+        name=source["name"],
+        removed=old,
+        added=new,
+        ingredients=[s.replace(old, new) for s in source["ingredients"]],
+        steps=[s.replace(old, new) for s in source["steps"]],
+        changed_steps=changed,
+    )
+
+
+def affected_steps(ref, old, new):
+    role = ROLES.get((old, new))
+    if role == "cold_dressing":
+        return dressing_steps(ref, old)
+    if role == "garnish":
+        return garnish_steps(ref, old, new)
+    return []
+
+
+def fish_shape(ingredients, steps):
+    evidence = " ".join(ingredients + steps)
+    if re.search("鱼片|鱼柳|片成|切段|切块|鱼切成|取下.{0,8}鱼肉|去骨", evidence):
+        return "fish:cut"
+    if re.search("去鳞|去腮|去鳃|鱼身|鱼腹|整条|整鱼|一条.{0,3}鱼|鱼一条", evidence):
+        return "fish:whole"
+    return "fish:unknown"
+
+
+def prefer_species(query, head, records):
+    """Promote affirmative ingredient evidence only. Preserve relative order otherwise."""
+    species = {
+        word for _, word, neg in mentions(query) if not neg and word != "鱼" and "鱼" in CLOSURE[word]
+    }
+    if len(species) != 1:
+        return head
+    required = set(species)
+    if re.search("整条|整鱼|整只", query):
+        required.add("fish:whole")
+    for i, (_, (rid, _)) in enumerate(head):
+        if required <= records[rid][1]:
+            return [head[i], *head[:i], *head[i + 1 :]]
+    return head
 
 
 SCHEMA = """
@@ -180,6 +258,8 @@ def populate(db, source):
             for word in sorted(words):
                 features.update(CLOSURE[word])
                 db.execute("INSERT INTO uses_food VALUES(?,?,?)", (rid, pos, ids[word]))
+        if "鱼" in features:
+            features.add(fish_shape(foods, steps))
         text = dish + " " + " ".join(steps)
         features.update("method:" + m for m in METHODS if m in text)
         db.execute(
@@ -192,14 +272,15 @@ def populate(db, source):
                 fingerprint(ref),
             ),
         )
-        for old, new in DRESSINGS:
-            changed = dressing_steps(ref, old)
-            if changed:
+        for (old, new), role in ROLES.items():
+            changed = affected_steps(ref, old, new)
+            if changed and decide(make_patch(rid, ref, old, new, changed), [old]).status == "ALLOW":
                 db.execute(
                     "INSERT INTO substitution VALUES(?,?,?,?,?)",
-                    (rid, old, new, "cold_dressing", json.dumps(changed)),
+                    (rid, old, new, role, json.dumps(changed)),
                 )
                 counts["substitutions"] += 1
+                counts[role] += 1
         counts["recipes"] += 1
     names = set(titles.values())
     for key in sorted(names):
@@ -282,6 +363,7 @@ class Catalog:
                 )
 
             head = [(0, hits[0]), *sorted(enumerate(hits[1:20], 1), key=score, reverse=True)]
+            head = prefer_species(query, head, records)
             hits = [(rid, 1 / i) for i, (_, (rid, _)) in enumerate(head, 1)] + hits[len(head) :]
         return hits, {rid: pair[0] for rid, pair in records.items()}
 
@@ -290,24 +372,16 @@ class Catalog:
 
     def patch(self, rid, source, old, new):
         row = self.db.execute(
-            """SELECT r.source_sha256,s.steps FROM recipe r JOIN substitution s ON r.rid=s.rid
-            WHERE r.rid=? AND s.old=? AND s.new=? AND s.role='cold_dressing'""",
+            """SELECT r.source_sha256,s.steps,s.role FROM recipe r JOIN substitution s ON r.rid=s.rid
+            WHERE r.rid=? AND s.old=? AND s.new=?""",
             (rid, old, new),
         ).fetchone()
-        if not row or row[0] != fingerprint(source) or (old, new) not in DRESSINGS:
+        if not row or row[0] != fingerprint(source) or ROLES.get((old, new)) != row[2]:
             return None
         changed = json.loads(row[1])
-        if not changed or changed != dressing_steps(source, old):
+        if not changed or changed != affected_steps(source, old, new):
             return None
-        return dict(
-            source_id=rid,
-            name=source["name"],
-            removed=old,
-            added=new,
-            ingredients=[s.replace(old, new) for s in source["ingredients"]],
-            steps=[s.replace(old, new) for s in source["steps"]],
-            changed_steps=changed,
-        )
+        return make_patch(rid, source, old, new, changed)
 
 
 def main():

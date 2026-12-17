@@ -2,7 +2,7 @@
 
 中文菜谱检索与多轮菜单规划助手。用户可以分几轮补充食材和忌口，临时换菜，或查询某道菜的做法。每道推荐菜都带有可回查的 `recipe_id`，配料和步骤直接取自检索记录。改做建议单独标注原菜谱与变更步骤。
 
-**[Phase 3.7 菜谱知识与分级评测](docs/phase3.7.md) · [Phase 3.6 自适应检索与消融](docs/phase3.6.md) · [Phase 3.5 下厨房检索](docs/phase3.5.md) · [Phase 3 技能与实测](docs/phase3.md) · [Phase 2.5 个人记忆](docs/phase2.5.md) · [Phase 2 Harness 验收](docs/phase2.md) · [72 秒终端演示](docs/demo/phase1.mp4) · [Phase 1 设计与验收](docs/phase1.md) · [Phase 1.5 评测报告](docs/phase1.5.md) · [技术方案](docs/agent-design.md) · [交付进度](docs/roadmap.md)**
+**[Phase 3.8 可靠性与模型对照](docs/phase3.8.md) · [Phase 3.7 菜谱知识与分级评测](docs/phase3.7.md) · [Phase 3.6 自适应检索与消融](docs/phase3.6.md) · [Phase 3.5 下厨房检索](docs/phase3.5.md) · [Phase 3 技能与实测](docs/phase3.md) · [Phase 2.5 个人记忆](docs/phase2.5.md) · [Phase 2 Harness 验收](docs/phase2.md) · [72 秒终端演示](docs/demo/phase1.mp4) · [Phase 1 设计与验收](docs/phase1.md) · [Phase 1.5 评测报告](docs/phase1.5.md) · [技术方案](docs/agent-design.md) · [交付进度](docs/roadmap.md)**
 
 ## 先跑一段对话
 
@@ -61,9 +61,11 @@ agentic-recipe --knowledge-dir outputs/knowledge -q '凉拌黄瓜把香醋换成
 python scripts/eval_knowledge.py --verify
 ```
 
-新规则会区分明确冲突和来源不确定，两类都从硬限制候选中排除。默认不加载知识库，指定目录后启用菜名归一化、语义候选重排和 63 份凉拌菜谱上的 91 条醋类替换。规则覆盖有限，无法保证过敏安全。
+新规则会区分明确冲突和来源不确定，两类都从硬限制候选中排除。默认不加载知识库，指定目录后启用菜名归一化、语义候选重排和 277 份菜谱上的 305 条替换，支持凉拌调味与末步撒料。规则覆盖有限，无法保证过敏安全。
 
-在原 60 道开发题上，自适应检索加知识库通过 **56/60**。分级标注仍待独立复核。见[五道失败分析、模型评审对照和运行步骤](docs/phase3.7.md)。
+在原 60 道开发题上，自适应检索加知识库通过 **56/60**。12 道澄清题按待复核草稿计算的首位命中从 10 道增至 12 道。独立留出集尚未冻结。详见[五道失败分析](docs/phase3.7.md)和[知识扩展、0.6B 与 4B 实测](docs/phase3.8.md)。
+
+单独的演示库实验中，先查候选是否可行，两种模型都从 21/28 提高到 28/28，模型调用从 24 次降至 15 次。该策略在分析这批开发题后设计。运行 `python -m scripts.assess_reliability` 可核对[配对报告](docs/reports/phase3.8.json)。
 
 ## 回归结果
 

@@ -96,14 +96,18 @@ def audit(path, store):
     for (cid, out), pair in zip(menus, keys, strict=True):
         if len(pair) != 2 or out["dish_count"] != 2:
             raise ValueError(cid)
-        choices = [
-            {
-                r["dish"]
-                for r in pool[item]
-                if not candidate_violates_taboos(r, out.get("must_exclude", []))[0]
-            }
-            for item in pair
-        ]
+        choices = []
+        # Two distinct witnesses per item suffice to prove a two-dish menu exists.
+        for item in pair:
+            found = set()
+            for ref in pool[item]:
+                if ref["dish"] in found:
+                    continue
+                if not candidate_violates_taboos(ref, out.get("must_exclude", []))[0]:
+                    found.add(ref["dish"])
+                if len(found) == 2:
+                    break
+            choices.append(found)
         if not all(choices) or len(set.union(*choices)) < 2:
             raise ValueError(f"no independent witnesses for {cid}")
     seen = set()

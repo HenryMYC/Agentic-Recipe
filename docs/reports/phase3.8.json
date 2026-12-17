@@ -1,0 +1,167 @@
+{
+  "status": "development_only",
+  "fingerprints": {
+    "phase3.8-4b-zero.json": "f8239451b523ef06348e73dc99874849c02d8cbd6e8ec485db2b80bb60eb9532",
+    "phase3.7-judge.json": "621d981f3c3baa7a7978fb8d1fe60ebdeee326c0c229c50c232da2b0cb5859c7",
+    "phase3.8-4b-few.json": "1a51859b5fdd4dd1ef9d5b1b2c340c54d3a58035ae1711987e25ed5e5383bcc0",
+    "phase3.7-few.json": "626ef1389ea640185c4ff35d6264e4a34052dff4d10d69bc7b2dfba459d4ac51",
+    "phase3.8-gated-0.6b.json": "1719f8a12bf20dc9d9b21375aaf69581f1d8731b4758e546b83af4a9ff46880a",
+    "phase3.8-gated-4b.json": "bc381151a18781b06233067f022206e3846bf30400c5daf10a6164283b4c6de9",
+    "phase3-bounded.json": "0fe48f37815e5ddfdf24888048493b9e4c54b007f982ca6bcced139766303e8c",
+    "phase3.8-bounded.json": "f5e134f6e4a0a0af1f6ae29068b316fec08d7ca0fdd0e8efe7300908373bc761",
+    "phase3.8-replay.json": "8cc12e48f608dab6afa468a035e0468258db2b751854ff26cb5a431cb4960bb9",
+    "phase3.7.json": "7582925e4e87db1b420101d3476b3ce7954dfa43d314140d1e644ab85f473ec6",
+    "phase3.8-review.json": "d4ffd1bfdd88cf6e2c3286776e3030bcc4c63f6a9eb9b93cd91d19a858e93fc7",
+    "phase3.8-catalog.json": "9ebc947bcd12920c8be6513c2cf733beb3143b208bca3453415bd0929b5d0667",
+    "relevance37.json": "0b13c94423929d03f3ba2e5c9287dd87b990ec69ebbbcff09c682de1950e77b5"
+  },
+  "models": {
+    "0.6B": {
+      "zero": {
+        "n": 79,
+        "exact": 4,
+        "false_pass": 0,
+        "false_reject": 47,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "quadratic_kappa": 0.0,
+        "histogram": [
+          79,
+          0,
+          0,
+          0
+        ]
+      },
+      "few": {
+        "n": 79,
+        "exact": 35,
+        "false_pass": 32,
+        "false_reject": 0,
+        "precision": 0.5949,
+        "recall": 1.0,
+        "f1": 0.746,
+        "quadratic_kappa": 0.0,
+        "histogram": [
+          0,
+          0,
+          0,
+          79
+        ]
+      },
+      "prompt_flips": 79
+    },
+    "4B": {
+      "zero": {
+        "n": 79,
+        "exact": 42,
+        "false_pass": 20,
+        "false_reject": 2,
+        "precision": 0.6923,
+        "recall": 0.9574,
+        "f1": 0.8036,
+        "quadratic_kappa": 0.469,
+        "histogram": [
+          7,
+          7,
+          3,
+          62
+        ]
+      },
+      "few": {
+        "n": 79,
+        "exact": 41,
+        "false_pass": 22,
+        "false_reject": 3,
+        "precision": 0.6667,
+        "recall": 0.9362,
+        "f1": 0.7788,
+        "quadratic_kappa": 0.4722,
+        "histogram": [
+          5,
+          8,
+          11,
+          55
+        ]
+      },
+      "prompt_flips": 9
+    }
+  },
+  "skills": {
+    "A": {
+      "small": 16,
+      "large": 17,
+      "wins": 3,
+      "losses": 2
+    },
+    "B": {
+      "small": 16,
+      "large": 16,
+      "wins": 2,
+      "losses": 2
+    },
+    "C": {
+      "small": 14,
+      "large": 17,
+      "wins": 4,
+      "losses": 1
+    },
+    "D": {
+      "small": 21,
+      "large": 21,
+      "wins": 0,
+      "losses": 0
+    }
+  },
+  "gated": {
+    "0.6B": {
+      "passed": 28,
+      "calls_before": 24,
+      "calls_after": 15,
+      "skipped": [
+        "L02",
+        "L05",
+        "L07",
+        "L08",
+        "L14",
+        "L15",
+        "L21",
+        "L22",
+        "L24"
+      ]
+    },
+    "4B": {
+      "passed": 28,
+      "calls_before": 24,
+      "calls_after": 15,
+      "skipped": [
+        "L02",
+        "L05",
+        "L07",
+        "L08",
+        "L14",
+        "L15",
+        "L21",
+        "L22",
+        "L24"
+      ]
+    }
+  },
+  "ranking": {
+    "adaptive": {
+      "top1": 10,
+      "total": 12,
+      "direct": 10
+    },
+    "3.7": {
+      "top1": 10,
+      "total": 12,
+      "direct": 10
+    },
+    "3.8": {
+      "top1": 12,
+      "total": 12,
+      "direct": 12
+    }
+  }
+}

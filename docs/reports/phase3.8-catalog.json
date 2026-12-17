@@ -1,0 +1,19 @@
+{
+  "corpus": "5aedfaa3fbfda821c77b2e15de621c2b709558796aa97836dee59208e89b2e57",
+  "rules": "03e9ad08a44c81c3cc9498a20c8aa80f44653119b68f1b51dee3f5946636367f",
+  "counts": {
+    "ingredient_rows": 478045,
+    "mention_rows": 424787,
+    "exact_rows": 275667,
+    "recipes": 57370,
+    "substitutions": 305,
+    "garnish": 214,
+    "cold_dressing": 91,
+    "variant_candidates": 182,
+    "food_entities": 358,
+    "titles": 30020,
+    "dish_entities": 29957,
+    "unknown_terms": 22282
+  },
+  "sha256": "084d2d1e65eebe6724c0f6563c015890b6a180d8175007cd6dd7807990f9f8b7"
+}

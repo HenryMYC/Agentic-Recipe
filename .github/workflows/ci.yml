@@ -64,6 +64,7 @@ jobs:
           python scripts/eval_corpus.py --verify-report docs/reports/phase3.6-routing.json
           python scripts/ablate_corpus.py --verify-report docs/reports/phase3.6-agent.json
           python scripts/eval_knowledge.py --verify
+          python -m scripts.assess_reliability
       - name: Run unit and integration tests
         if: ${{ !cancelled() }}
         run: python -m pytest -q

@@ -200,7 +200,7 @@ def decide(text, avoid, arm, store, generate, mode="free"):
     tools.memory = MemoryTurn(state, None, None, tools.index_version)
     tools.memory.apply(state, "", None)
     tools.economy = "少买" in text
-    if mode in ("fixed", "bounded"):
+    if mode in ("fixed", "bounded", "gated"):
         route = (
             "E"
             if parse_edit(text)
@@ -229,13 +229,25 @@ def decide(text, avoid, arm, store, generate, mode="free"):
         rows = tools.search(query, views=views, k=32) if query else []
         candidates = [[x["recipe_id"], x["dish"], x["ingredients"]] for x in rows]
         hint = ""
+        abstain = False
         if arm == "D":
-            hint = "\n脚本建议 " + json.dumps(advice(route, tools, state, rows, n, edit))
+            suggestion = advice(route, tools, state, rows, n, edit)
+            hint = "\n脚本建议 " + json.dumps(suggestion)
+            # The policy is scoped to the retrieved demo pool. Never convert tool
+            # errors, incomplete slot extraction or a malformed plan to a valid abstention.
+            abstain = (
+                mode == "gated"
+                and suggestion == []
+                and bool(query)
+                and (route != "E" or (edit is not None and bool(edit.dish)))
+            )
         prompt = (
             f"{guide(arm, route)}\n{CHOICE}\n用户 {text}\n忌口 {avoid}，库存 {state.pantry}，目标数量 {n}"
             f"\n工具候选 {json.dumps(candidates, ensure_ascii=False)}{hint}\n仅输出数组。"
         )
-        if mode == "bounded":
+        if abstain:
+            response = "[]"
+        elif mode in ("bounded", "gated"):
             options = [str(r["recipe_id"]) for r in rows]
             if any(len(x) != 3 for x in options):
                 raise ValueError("bounded run requires demo-v1 IDs")

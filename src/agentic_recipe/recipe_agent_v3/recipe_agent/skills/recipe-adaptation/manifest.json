@@ -1,6 +1,6 @@
 {
   "name": "recipe-adaptation",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "用户明确要求去掉、替换某道菜的配料或调整做法。换整道菜归菜单规划。",
   "intents": [
     "adapt"
