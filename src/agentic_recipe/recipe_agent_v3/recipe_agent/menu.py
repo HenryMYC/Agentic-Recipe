@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 import re
 
+from ...knowledge.catalog import title_key
+from .adaptation import accepted_titles
 from .agent import Answer, _final_dish_obj_from_candidate
 from ...knowledge.constraints import decide
 from .food_filter import canonical_food
@@ -60,6 +62,20 @@ def resume_operation(state, text, version):
     if task.ids != state.last_recipe_ids or task.index_version != version:
         return "stale", text, text
     return intent, request, text
+
+
+def _matches_target(query, candidate, tools):
+    names = {candidate["dish"], candidate.get("name")}
+    if query in names:
+        return True
+    if tools.index_version == "demo-v1":
+        return query in accepted_titles().get(candidate["recipe_id"], ())
+    catalog = getattr(tools.source, "catalog", None)
+    return bool(
+        catalog
+        and catalog.recognizes(query)
+        and any(title_key(query) == title_key(name) for name in names if name)
+    )
 
 
 def _number(x):
@@ -128,7 +144,7 @@ def replace(text, state, tools, refs, planner):
     choices = [c for c in candidates if c["dish"] not in names]
     selected = {}
     if target:
-        chosen = next((c for c in choices if query in (c["dish"], c.get("name"))), None)
+        chosen = next((c for c in choices if _matches_target(query, c, tools)), None)
         if not chosen:
             return Answer("没有找到符合限制的指定菜，原菜单未更换。", "no_solution")
         selected[pos] = chosen

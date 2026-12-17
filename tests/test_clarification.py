@@ -84,3 +84,17 @@ def test_followup_clarification_retains_original_question(store):
     result = ask(state, store, "第二道")
     assert result.evidence[0]["step_ids"] == [2] and result.evidence[0]["recipe_id"] == 106
     assert "第1步" not in result.raw
+
+
+@pytest.mark.parametrize("blocked", [True, False])
+def test_targeted_swap_respects_registered_alias_and_filters(store, blocked):
+    state = DialogueState()
+    ask(state, store, "冰箱有黄瓜、土豆，推荐两道菜")
+    assert state.last_recipe_ids == [101, 108]
+    if blocked:
+        ask(state, store, "我不吃鸡蛋")
+    result = ask(state, store, "第二道换成西红柿炒鸡蛋")
+    if blocked:
+        assert result.status == "no_solution" and state.last_recipe_ids == [101, 108]
+    else:
+        assert state.last_recipe_ids == [101, 105] and result.evidence[1]["recipe_id"] == 105

@@ -284,7 +284,7 @@ class MemoryTurn:
             return True
         return False
 
-    def apply(self, state, text, intent):
+    def apply(self, state, text, intent, *, target_date=None):
         command = self._command(state, text.strip("。！! "))
         if not command:
             changes = list(_changes(text, self.day))
@@ -318,11 +318,21 @@ class MemoryTurn:
         self.target = self.day.isoformat()
         if "明天" in text:
             self.target = (self.day + timedelta(days=1)).isoformat()
-        elif not re.search("今天|今晚", text) and not (is_menu_request(text) or is_howto_query(text)):
-            if intent in ("replace", "follow_up") or is_swap(text):
-                self.target = max(self.target, state.menu_date or "")
-            elif state.pending_intent:
-                self.target = max(self.target, state.pending_date or "")
+        elif not re.search("今天|今晚", text):
+            # Resolve the requested meal before evaluating any daily facts. An old
+            # snapshot may be resumed after midnight, never reactivate an expired day.
+            if intent == "undo" and state.history:
+                target_date = state.history[-1].get("menu_date")
+            elif intent in ("replace", "follow_up") or is_swap(text):
+                pending = state.pending_menu
+                target_date = (pending and pending.target_date) or state.menu_date
+            elif (
+                not target_date
+                and state.pending_intent
+                and not (is_menu_request(text) or is_howto_query(text))
+            ):
+                target_date = state.pending_date
+            self.target = max(self.target, target_date or "")
         self._effective(state)
         if state.pending_memory:
             state.pending_memory.update(

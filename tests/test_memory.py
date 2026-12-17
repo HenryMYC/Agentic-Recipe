@@ -233,3 +233,56 @@ def test_meal_override_preserves_day_record_in_other_sessions(store, memory):
     ask(store, memory, "这顿不吃葱", state)
     assert ask(store, memory, "今天可以吃葱", state).status == "clarify"
     assert ask(store, memory, "番茄炒蛋怎么做", state).menu[0]["recipe_id"] == 106
+
+
+def test_undo_uses_the_meal_date_and_preserves_blocked_history(store, memory):
+    st = DialogueState()
+    today = date(2026, 12, 31)
+    for text in ("明天番茄炒蛋怎么做", "换一个", "明天不吃葱"):
+        ask(store, memory, text, st, day=today)
+    assert st.last_recipe_ids == [106] and st.history[-1]["last_recipe_ids"] == [105]
+    st = DialogueState.from_json(st.to_json())
+    result = ask(store, memory, "撤销", st, day=today)
+    assert result.status == "clarify" and not result.evidence and "葱" in result.raw
+    assert st.last_recipe_ids == [106] and st.menu_date == "2027-01-01" and st.history
+    result = ask(store, memory, "撤销", st, day=date(2027, 1, 2))
+    assert result.status == "ok" and st.last_recipe_ids == [105]
+    assert not st.history and st.menu_date == "2027-01-02"
+
+
+def test_ordinal_howto_checks_the_active_menu_not_the_request_day(store, memory):
+    st = DialogueState()
+    today = date(2026, 12, 17)
+    ask(store, memory, "明天番茄炒蛋怎么做", st, day=today)
+    ask(store, memory, "明天不吃葱", day=today)
+    result = ask(store, memory, "第一道怎么做", st, day=today)
+    assert result.status == "clarify" and not result.evidence and st.invalid_recipe_ids == [105]
+    assert ask(store, memory, "今天番茄炒蛋怎么做", st, day=today).status == "ok"
+    assert st.menu_date == today.isoformat()
+
+
+@pytest.mark.parametrize(
+    "message, category",
+    [
+        ("我不吃花生，鸡蛋", "avoid"),
+        ("我对花生, 鸡蛋过敏", "allergy"),
+        ("我不吃花生, 鸡蛋、牛奶", "avoid"),
+    ],
+)
+def test_food_list_does_not_drop_restrictions_or_fill_inventory(message, category, store, memory):
+    st = DialogueState()
+    ask(store, memory, "推荐一道菜", st)
+    ask(store, memory, message, st)
+    assert not st.pantry and "pantry" in st.pending_slots
+    expected = {"花生", "鸡蛋"} | ({"牛奶"} if "牛奶" in message else set())
+    assert {f.entity for f in memory.read().facts if f.category == category} == expected
+    assert ask(store, memory, "番茄炒蛋怎么做").status == "no_solution"
+
+
+def test_comma_ends_list_before_new_clause(store, memory):
+    st = DialogueState()
+    result = ask(store, memory, "我不吃花生，番茄炒蛋怎么做", st)
+    assert result.menu and st.taboos == ["花生"]
+    ask(store, memory, "朋友不吃牛奶, 鸡蛋，家里有黄瓜", st)
+    assert set(st.taboos) == {"花生", "牛奶", "鸡蛋"} and st.pantry == ["黄瓜"]
+    assert [f.entity for f in memory.read().facts] == ["花生"]

@@ -21,6 +21,7 @@ class PendingMenu:
     index_version: str
     question: str
     positions: List[int] = field(default_factory=list)
+    target_date: str | None = None
 
 
 @dataclass

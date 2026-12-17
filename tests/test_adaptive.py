@@ -2,6 +2,7 @@
 
 import json
 from contextlib import closing
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -13,6 +14,7 @@ from agentic_recipe.RAG.corpus import build
 from agentic_recipe.RAG.retrieval import CorpusStore
 from agentic_recipe.recipe_agent_v3.recipe_agent.harness import run_turn
 from agentic_recipe.recipe_agent_v3.recipe_agent.state import DialogueState
+from agentic_recipe.recipe_agent_v3.recipe_agent.memory_store import MemoryStore
 from scripts import ablate_corpus, eval_corpus
 
 
@@ -166,3 +168,35 @@ def test_frozen_dev_reports_and_disjoint_draft_manifest():
     report["results"]["adaptive"]["X36-D-dish-001"][0]["ids"] = []
     with pytest.raises(ValueError):
         ablate_corpus.validate(report)
+
+
+def test_delayed_number_checks_new_profile_against_original_date(adaptive):
+    today = date(2026, 12, 31)
+    with closing(MemoryStore(":memory:")) as db:
+        options = {"day": today, "user_memory": db.user("alice")}
+        st = DialogueState()
+        run_turn(st, adaptive, user_text="明天用可乐焖的鸡翅怎么做", **options)
+        assert st.pending_search["ids"][0] == 1
+        st = DialogueState.from_json(st.to_json())
+        run_turn(st, adaptive, user_text="9", **options)
+        assert st.pending_search["target_date"] == "2027-01-01"
+        run_turn(DialogueState(), adaptive, user_text="明天不吃花生", **options)
+        result = run_turn(st, adaptive, user_text="1", **options)
+        assert result.status == "no_solution" and not result.evidence
+        assert not st.pending_search and not st.last_recipe_ids
+
+
+def test_transient_lookup_error_keeps_the_selection_for_retry(adaptive, monkeypatch):
+    st = DialogueState()
+    ask(st, adaptive, "用可乐焖的鸡翅怎么做")
+    pending = st.pending_search
+
+    def timeout(*args, **kwargs):
+        raise TimeoutError
+
+    with monkeypatch.context() as patch:
+        patch.setattr(adaptive, "references", timeout)
+        assert ask(st, adaptive, "1").status == "error"
+    assert st.pending_search == pending and not st.last_recipe_ids
+    assert ask(st, adaptive, "1").menu[0]["recipe_id"] == pending["ids"][0]
+    assert not st.pending_search and adaptive.calls["vector"] == 1

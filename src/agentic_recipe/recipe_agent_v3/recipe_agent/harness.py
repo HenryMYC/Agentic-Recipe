@@ -19,6 +19,7 @@ from .llm import usage
 from .memory import MemoryTurn
 from .menu import menu_turn, resume_operation
 from .state import DialogueState
+from .utils import join_food_lists
 from .tools import Budget, ToolError, ToolRuntime, validate_menu
 
 
@@ -142,7 +143,9 @@ def run_turn(
         intent, request, content = "confirm_search", text, ""
     else:
         intent, request, content = resume_operation(committed, text, tools.index_version)
+    target_date = search_task.get("target_date") if choice else None
     edit = parse_edit(text)
+    resuming_edit = False
     pending = committed.pending_edit
     committed.pending_edit = None
     if not edit and pending and text in ("取消", "算了"):
@@ -156,11 +159,16 @@ def run_turn(
         and (is_edit_reply(text) or (getattr(store, "catalog", None) and store.catalog.recognizes(text)))
     ):
         edit = Edit(text, pending["old"], pending["new"], "")
+        resuming_edit = True
+        target_date = pending.get("target_date")
     if edit:
         intent, content = "adapt", edit.remaining
+        if not edit.dish:
+            target_date = committed.menu_date
         committed.pending_menu = None
         committed.clear_pending()
-    memory.apply(committed, content, intent)
+    content = join_food_lists(content)
+    memory.apply(committed, content, intent, target_date=target_date)
     delta = parse_delta(content, committed, memory.restrictions)
     delta.apply(committed)
     tools.memory = memory
@@ -253,9 +261,19 @@ def run_turn(
                 or draft.used_recipe_ids != state.used_recipe_ids
             ):
                 raise ToolError("unexpected_menu_change")
+        for task in (draft.pending_search, draft.pending_edit):
+            if task is not None:
+                task["target_date"] = memory.target
+        if draft.pending_menu:
+            draft.pending_menu.target_date = memory.target
         draft.pending_date = memory.target if draft.pending_intent else None
         committed = draft
     except (ToolError, RuntimeError) as exc:
+        if isinstance(exc, ToolError) and str(exc) in {"timeout", "unavailable", "busy"}:
+            if choice:
+                committed.pending_search = search_task
+            if resuming_edit:
+                committed.pending_edit = pending
         adaptation = None
         warnings.append(str(exc) if isinstance(exc, ToolError) else "model_error")
         answer = Answer("菜谱服务暂时异常，本轮未提交菜单，请稍后重试。", "error")
