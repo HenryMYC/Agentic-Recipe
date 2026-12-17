@@ -66,6 +66,7 @@ jobs:
           python scripts/eval_knowledge.py --verify
           python -m scripts.assess_reliability
           python scripts/eval_product.py --verify
+          python -m scripts.verify_integration
           python -m scripts.audit_product --verify
           python -m scripts.verify_product
           python scripts/replay_product.py --out outputs/product-replay.json

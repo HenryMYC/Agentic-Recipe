@@ -33,23 +33,28 @@ from agentic_recipe.recipe_agent_v3.recipe_agent.harness import run_turn, Dialog
 
 CASES = Path("evals/datasets/experiments/agent36.json")
 DEFAULT = Path("docs/reports/phase4-agent.json")
+# Phase 4 was published at a55f15e. Validate that exact file against the
+# original cases, independently of the current version's source fingerprint.
+ARCHIVE_SHA = "4df0c77b4d6a4913e718445b3c1a53baa0af2b9bab9c75dc708c2858db4d2020"
 ROOT = Path("src/agentic_recipe/recipe_agent_v3/recipe_agent")
 MODES = ("frozen", "live")
 FULL = "RCDE"
 
 
 def fingerprint():
+    src = Path("src/agentic_recipe")
     paths = [
         CASES,
-        Path(__file__),
-        *(
-            ROOT / (n + ".py")
-            for n in ("decisions", "mlx_worker", "generator", "agent", "harness", "tools")
-        ),
-        Path("src/agentic_recipe/evals/source.py"),
+        Path("scripts/eval_product.py"),
+        src / "ingredients.py",
+        ROOT / "demo_recipes.json",
+        *(src / "knowledge").glob("*.py"),
+        *(src / "RAG").glob("*.py"),
+        *(src / "evals").glob("*.py"),
+        *(p for p in ROOT.glob("*.py") if p.stem not in {"api", "sessions", "telemetry", "runtime"}),
+        *(p for p in (ROOT / "skills").rglob("*") if p.suffix in {".py", ".md", ".json"}),
     ]
-    paths += sorted((ROOT / "skills").glob("*/SKILL.md"))
-    return {p.name if p.name != "SKILL.md" else p.parent.name: file_hash(p) for p in paths}
+    return {p.as_posix(): file_hash(p) for p in sorted(paths)}
 
 
 def digest(obj):
@@ -286,10 +291,15 @@ def metrics(rows, labels):
     )
 
 
-def summarize(data):
+def summarize(data, *, archived=False):
     cases = json.loads(CASES.read_text())
     labels = {c["case_id"]: c["turns"][0]["expected"]["output"].get("acceptable_recipe_ids") for c in cases}
-    if data["inputs"] != fingerprint() or data["index"] != cases[0]["dataset_version"]:
+    if archived:
+        if data["inputs"][CASES.name] != file_hash(CASES):
+            raise ValueError("changed archive cases")
+    elif data["inputs"] != fingerprint():
+        raise ValueError("changed runtime or cases, rerun the current study")
+    if data["index"] != cases[0]["dataset_version"]:
         raise ValueError("changed inputs")
     summary = {}
     for mode in MODES:
@@ -318,12 +328,17 @@ def main():
     p.add_argument("--corpus", type=Path, default=Path("outputs/xcf"))
     p.add_argument("--knowledge", type=Path, default=Path("outputs/knowledge"))
     args = p.parse_args()
+    archived = args.out.resolve() == DEFAULT.resolve()
     if args.verify:
+        if archived and file_hash(args.out) != ARCHIVE_SHA:
+            raise ValueError("changed Phase 4 archive")
         data = json.loads(args.out.read_text())
-        if summarize(data) != data["summary"]:
+        if summarize(data, archived=archived) != data["summary"]:
             raise ValueError("metrics changed")
         print("Verified paired development runs")
         return
+    if archived:
+        p.error("Phase 4 is archived. Specify a fresh --out path.")
     spec = load_cases(CASES)
     common = [c for c in spec["cases"] if c["group_id"] in ("X36-dish", "X36-menu")]
     with closing(CorpusStore(args.corpus, "adaptive", knowledge_dir=args.knowledge)) as store:
